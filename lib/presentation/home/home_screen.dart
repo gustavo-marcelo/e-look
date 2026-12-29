@@ -7,7 +7,7 @@ import '../../core/formatting.dart';
 import '../settings/settings_controller.dart';
 import 'vpn_controller.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
     super.key,
     required this.onOpenLog,
@@ -17,40 +17,58 @@ class HomeScreen extends ConsumerWidget {
   final VoidCallback onOpenLog;
   final VoidCallback onOpenBlocked;
 
-  Future<void> _toggleProtection(WidgetRef ref, BuildContext context) async {
-    final status = ref.read(vpnStatusProvider).value;
-    final isActive =
-        status?.state == ProtectionState.active ||
-        status?.state == ProtectionState.starting;
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  bool _actionInFlight = false;
+  bool _pendingStop = false;
+
+  Future<void> _toggleProtection() async {
+    final state =
+        ref.read(vpnStatusProvider).value?.state ?? ProtectionState.off;
+    if (_actionInFlight ||
+        state == ProtectionState.stopping ||
+        state == ProtectionState.starting) {
+      return;
+    }
+    final shouldStop = state == ProtectionState.active;
+    setState(() {
+      _actionInFlight = true;
+      _pendingStop = shouldStop;
+    });
 
     try {
-      if (isActive) {
+      if (shouldStop) {
         await VpnActions.stop();
       } else {
         await VpnActions.start();
       }
-      ref.invalidate(vpnStatusProvider);
       ref.invalidate(logStatsProvider);
     } on ProtectionConsentRequired {
-      if (!context.mounted) return;
+      if (mounted) {
+        setState(() => _actionInFlight = false);
+      }
+      if (!mounted) return;
       _showMessage(
         context,
         'Permita a conexão VPN do e-look para ativar a proteção.',
       );
     } on Object catch (error) {
-      if (!context.mounted) return;
+      if (mounted) {
+        setState(() => _actionInFlight = false);
+      }
+      if (!mounted) return;
       _showMessage(context, '$error');
     }
   }
 
-  Future<void> _requestBatteryExemption(
-    WidgetRef ref,
-    BuildContext context,
-  ) async {
+  Future<void> _requestBatteryExemption() async {
     final granted = await ref
         .read(settingsProvider.notifier)
         .requestBatteryExemption();
-    if (!context.mounted) return;
+    if (!mounted) return;
     _showMessage(
       context,
       granted
@@ -65,20 +83,29 @@ class HomeScreen extends ConsumerWidget {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  bool _isTerminalForAction(ProtectionState state) {
+    if (_pendingStop) {
+      return state == ProtectionState.off ||
+          state == ProtectionState.error ||
+          state == ProtectionState.revoked;
+    }
+    return state == ProtectionState.active ||
+        state == ProtectionState.error ||
+        state == ProtectionState.revoked;
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final statusAsync = ref.watch(vpnStatusProvider);
     final status = statusAsync.value;
     final state = status?.state ?? ProtectionState.off;
-    final isActive =
-        state == ProtectionState.active || state == ProtectionState.starting;
     final logStats = ref.watch(logStatsProvider).value;
     final domainSummary = ref.watch(domainSummaryProvider).value;
     final settings = ref.watch(settingsProvider).value;
     final numberFormat = NumberFormat.decimalPattern('pt_BR');
 
-    // Atualiza os resumos quando o serviço muda estado ou contadores.
+    // Atualiza os resumos e libera o botão quando o serviço muda de estado.
     ref.listen<AsyncValue<VpnStatus>>(vpnStatusProvider, (previous, next) {
       final before = previous?.value;
       final now = next.value;
@@ -91,12 +118,29 @@ class HomeScreen extends ConsumerWidget {
         ref.invalidate(logStatsProvider);
         ref.invalidate(domainSummaryProvider);
       }
+      if (_actionInFlight && _isTerminalForAction(now.state)) {
+        setState(() => _actionInFlight = false);
+      }
     });
+
+    final stopping =
+        state == ProtectionState.stopping || (_actionInFlight && _pendingStop);
+    final starting =
+        state == ProtectionState.starting ||
+        (_actionInFlight && !_pendingStop && state != ProtectionState.active);
+    final activeOrStarting = state == ProtectionState.active || starting;
+    final buttonBusy = stopping || starting || _actionInFlight;
+    final buttonDisabled =
+        _actionInFlight ||
+        state == ProtectionState.stopping ||
+        state == ProtectionState.starting;
 
     final subtitle = switch (state) {
       ProtectionState.off => 'Ative para bloquear domínios de propaganda.',
       ProtectionState.starting => 'Preparando a interface VPN…',
       ProtectionState.active => 'O DNS do dispositivo está sendo filtrado.',
+      ProtectionState.stopping =>
+        'Restaurando o DNS do sistema e encerrando o filtro…',
       ProtectionState.revoked =>
         'Outra VPN ou o sistema desativou o filtro. Ative novamente para retomar.',
       ProtectionState.error =>
@@ -105,13 +149,31 @@ class HomeScreen extends ConsumerWidget {
 
     final shieldColor = switch (state) {
       ProtectionState.active => theme.colorScheme.secondary,
-      ProtectionState.starting => theme.colorScheme.primary,
+      ProtectionState.starting ||
+      ProtectionState.stopping => theme.colorScheme.primary,
       ProtectionState.error ||
       ProtectionState.revoked => theme.colorScheme.error,
       ProtectionState.off => theme.colorScheme.onSurfaceVariant,
     };
 
     final batteryExempt = settings?.batteryOptimizationExempt ?? false;
+    final shownState = stopping
+        ? ProtectionState.stopping
+        : (starting ? ProtectionState.starting : state);
+    final buttonLabel = stopping
+        ? 'Parando…'
+        : starting
+        ? 'Ativando…'
+        : activeOrStarting
+        ? 'Parar proteção'
+        : 'Ativar proteção';
+    final buttonIcon = buttonBusy
+        ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(activeOrStarting ? Icons.power_settings_new : Icons.play_arrow);
 
     return Scaffold(
       appBar: AppBar(
@@ -134,7 +196,9 @@ class HomeScreen extends ConsumerWidget {
                     Row(
                       children: [
                         Icon(
-                          isActive ? Icons.shield : Icons.shield_outlined,
+                          activeOrStarting
+                              ? Icons.shield
+                              : Icons.shield_outlined,
                           color: shieldColor,
                           size: 36,
                         ),
@@ -144,7 +208,7 @@ class HomeScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                stateLabel(state),
+                                stateLabel(shownState),
                                 style: theme.textTheme.titleLarge,
                               ),
                               const SizedBox(height: 4),
@@ -161,13 +225,9 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                     FilledButton.icon(
-                      onPressed: () => _toggleProtection(ref, context),
-                      icon: Icon(
-                        isActive ? Icons.power_settings_new : Icons.play_arrow,
-                      ),
-                      label: Text(
-                        isActive ? 'Parar proteção' : 'Ativar proteção',
-                      ),
+                      onPressed: buttonDisabled ? null : _toggleProtection,
+                      icon: buttonIcon,
+                      label: Text(buttonLabel),
                     ),
                   ],
                 ),
@@ -181,7 +241,7 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: onOpenLog,
+                        onPressed: widget.onOpenLog,
                         icon: const Icon(Icons.receipt_long_outlined),
                         label: const Text('Log'),
                       ),
@@ -189,7 +249,7 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: onOpenBlocked,
+                        onPressed: widget.onOpenBlocked,
                         icon: const Icon(Icons.block_outlined),
                         label: const Text('Bloqueados'),
                       ),
@@ -200,7 +260,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             if (status?.privateDnsWarning == true) ...[
               const SizedBox(height: 12),
-              _WarningCard(
+              const _WarningCard(
                 icon: Icons.warning_amber_rounded,
                 text:
                     'O "DNS Privado" do sistema está em modo estrito e pode ignorar o filtro. '
@@ -209,7 +269,7 @@ class HomeScreen extends ConsumerWidget {
             ],
             if (state == ProtectionState.revoked) ...[
               const SizedBox(height: 12),
-              _WarningCard(
+              const _WarningCard(
                 icon: Icons.vpn_key_off_outlined,
                 text:
                     'A VPN foi revogada pelo sistema. Ative a proteção novamente para retomar o filtro.',
@@ -230,7 +290,7 @@ class HomeScreen extends ConsumerWidget {
                 text:
                     'Otimização de bateria ativa: o Android pode encerrar a proteção em segundo plano.',
                 actionLabel: 'Isentar',
-                onAction: () => _requestBatteryExemption(ref, context),
+                onAction: _requestBatteryExemption,
               ),
             ],
             const SizedBox(height: 16),

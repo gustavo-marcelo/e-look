@@ -63,6 +63,7 @@ class ElookVpnService : VpnService() {
     private var logSequence = 0L
     private var stopped = false
     private var revoked = false
+    private var stoppedExplicitly = false
     private var lastError: String? = null
 
     override fun onCreate() {
@@ -75,6 +76,12 @@ class ElookVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == VpnConfig.ACTION_STOP) {
+            // Encerra imediatamente (também usado pelo botão "Parar" da notificação).
+            lastError = null
+            revoked = false
+            stoppedExplicitly = true
+            cleanup()
+            emitStatus(ProtectionState.OFF)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -82,6 +89,7 @@ class ElookVpnService : VpnService() {
 
         stopped = false
         revoked = false
+        stoppedExplicitly = false
         lastError = null
         queryCount.set(0)
         blockedCount.set(0)
@@ -138,6 +146,8 @@ class ElookVpnService : VpnService() {
         val error = lastError
         if (revoked) {
             // REVOKED já foi emitido em onRevoke().
+        } else if (stoppedExplicitly) {
+            // OFF já foi emitido no encerramento explícito.
         } else if (error != null) {
             emitStatus(ProtectionState.ERROR, error)
         } else {

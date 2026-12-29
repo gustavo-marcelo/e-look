@@ -311,7 +311,7 @@ int _deepHash(Object? value) {
 }
 
 /// Estado atual da proteção VPN/DNS.
-enum ProtectionState { off, starting, active, revoked, error }
+enum ProtectionState { off, starting, active, stopping, revoked, error }
 
 /// Decisão tomada para uma consulta DNS.
 enum DnsAction { blocked, allowed, error }

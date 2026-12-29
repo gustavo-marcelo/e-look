@@ -27,6 +27,7 @@ class FakeElookApi extends ElookHostApi {
   bool consentGranted = true;
   bool notificationGranted = true;
   bool batteryExempt = false;
+  Completer<void>? stopGate;
   String? pickedFileContent;
   String? lastAddedDomain;
   String? lastAddedCategory;
@@ -121,6 +122,16 @@ class FakeElookApi extends ElookHostApi {
   @override
   Future<void> stopProtection() async {
     calls.add('stopProtection');
+    emitStatus(
+      VpnStatus(
+        state: ProtectionState.stopping,
+        upstreamLabel: status.upstreamLabel,
+        blockedToday: status.blockedToday,
+        queriesToday: status.queriesToday,
+        privateDnsWarning: status.privateDnsWarning,
+      ),
+    );
+    if (stopGate != null) await stopGate!.future;
     emitStatus(
       VpnStatus(
         state: ProtectionState.off,

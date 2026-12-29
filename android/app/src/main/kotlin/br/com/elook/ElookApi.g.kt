@@ -410,8 +410,9 @@ enum class ProtectionState(val raw: Int) {
   OFF(0),
   STARTING(1),
   ACTIVE(2),
-  REVOKED(3),
-  ERROR(4);
+  STOPPING(3),
+  REVOKED(4),
+  ERROR(5);
 
   companion object {
     private val pigeonValues = values()

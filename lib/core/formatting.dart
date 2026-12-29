@@ -34,6 +34,7 @@ String stateLabel(ProtectionState state) => switch (state) {
   ProtectionState.off => 'Proteção desativada',
   ProtectionState.starting => 'Iniciando proteção…',
   ProtectionState.active => 'Proteção ativa',
+  ProtectionState.stopping => 'Parando proteção…',
   ProtectionState.revoked => 'Proteção revogada',
   ProtectionState.error => 'Erro na proteção',
 };

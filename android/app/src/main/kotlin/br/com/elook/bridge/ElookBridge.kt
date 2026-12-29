@@ -30,6 +30,7 @@ import br.com.elook.data.ElookRepository
 import br.com.elook.data.Preferences
 import br.com.elook.dns.UpstreamProtocol
 import br.com.elook.vpn.ElookVpnService
+import br.com.elook.vpn.PrivateDnsDetector
 import io.flutter.plugin.common.BinaryMessenger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -177,6 +178,19 @@ object ElookBridge : ElookHostApi {
     }
 
     override suspend fun stopProtection() {
+        if (ElookVpnService.isRunning) {
+            val counters = ElookVpnService.counters()
+            emitStatus(
+                VpnStatus(
+                    state = ProtectionState.STOPPING,
+                    upstreamLabel = upstreamLabel(),
+                    blockedToday = counters.second,
+                    queriesToday = counters.first,
+                    privateDnsWarning = PrivateDnsDetector.isStrictMode(appContext),
+                    errorMessage = null,
+                ),
+            )
+        }
         ElookVpnService.stop(appContext)
     }
 

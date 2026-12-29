@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:e_look/app.dart';
 import 'package:e_look/core/bridge/elook_bridge.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +56,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, contains('stopProtection'));
     expect(find.text('Proteção desativada'), findsOneWidget);
+  });
+
+  testWidgets('parar mostra estado parando e ignora cliques repetidos', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Ativar proteção'));
+    await tester.pumpAndSettle();
+    expect(find.text('Proteção ativa'), findsOneWidget);
+
+    api.stopGate = Completer<void>();
+    await tester.tap(find.text('Parar proteção'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Parando proteção…'), findsOneWidget);
+    expect(find.text('Parando…'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Parando…'),
+    );
+    expect(button.onPressed, isNull);
+
+    await tester.tap(find.text('Parando…'), warnIfMissed: false);
+    await tester.pump();
+    expect(api.calls.where((call) => call == 'stopProtection').length, 1);
+
+    api.stopGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Proteção desativada'), findsOneWidget);
+    expect(find.text('Ativar proteção'), findsOneWidget);
   });
 
   testWidgets('informa quando o consentimento VPN é negado', (tester) async {
