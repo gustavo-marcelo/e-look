@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -60,6 +61,14 @@ class ElookVpnService : VpnService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var uidResolver: UidResolver
     private val rulesListener = { reloadRules() }
+    private val connectivityManager by lazy {
+        getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    }
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = handleNetworkChanged()
+
+        override fun onLost(network: Network) = handleNetworkChanged()
+    }
     private var lastRefreshMs = 0L
     private var logSequence = 0L
     private var stopped = false
@@ -69,9 +78,21 @@ class ElookVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        uidResolver = UidResolver(packageManager, connectivity)
+        uidResolver = UidResolver(packageManager, connectivityManager)
         serviceInstance = this
+        runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
+    }
+
+    /// Ao trocar de rede (Wi-Fi ↔ 4G, modo avião), descarta conexões antigas
+    /// do upstream e o cache de atribuição para não reutilizar sockets mortos.
+    private fun handleNetworkChanged() {
+        if (!isRunning) return
+        serviceScope.launch {
+            runCatching {
+                upstream.resetConnections()
+                uidResolver.clearCache()
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -431,6 +452,7 @@ class ElookVpnService : VpnService() {
     private fun cleanup() {
         stopped = true
         isRunning = false
+        runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
         ElookRepository.removeRulesListener(rulesListener)
         tunThread?.interrupt()
         tunThread = null

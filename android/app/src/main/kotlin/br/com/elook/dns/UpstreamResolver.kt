@@ -42,11 +42,7 @@ class UpstreamResolver(
     fun configure(protocol: UpstreamProtocol, endpoint: String) {
         this.protocol = protocol
         this.endpoint = endpoint
-        synchronized(this) {
-            httpClient?.dispatcher?.executorService?.shutdownNow()
-            httpClient?.connectionPool?.evictAll()
-            httpClient = null
-        }
+        resetConnections()
     }
 
     fun resolve(query: ByteArray): ByteArray = when (protocol) {
@@ -55,12 +51,17 @@ class UpstreamResolver(
         UpstreamProtocol.UDP -> resolveUdp(query)
     }
 
-    fun close() {
+    /// Descarta conexões ociosas/em cache (ex.: ao trocar de rede).
+    fun resetConnections() {
         synchronized(this) {
             httpClient?.dispatcher?.executorService?.shutdownNow()
             httpClient?.connectionPool?.evictAll()
             httpClient = null
         }
+    }
+
+    fun close() {
+        resetConnections()
     }
 
     private fun resolveDoh(query: ByteArray): ByteArray {

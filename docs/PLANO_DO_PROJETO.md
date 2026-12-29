@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 (acompanha `docs/ESPECIFICACAO.md`)
 **Data:** 2026-12-29
-**Status:** Em implementação (Fases 0–3 implementadas e validadas em testes locais; validação em dispositivo físico pendente; Fase 4 a seguir)
+**Status:** Em finalização (Fases 0–3 concluídas; Fase 4 implementada e parcialmente validada em dispositivo físico — ver `docs/RELATORIO_FASE4.md`; Fase 5/v2 futura)
 
 ---
 
@@ -161,7 +161,9 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ---
 
-### Fase 4 — Robustez, testes e preparação de release (≈ 1 semana)
+### Fase 4 — Robustez, testes e preparação de release (≈ 1 semana) — *implementada; validação em andamento*
+
+> **Implementação:** `NetworkCallback` no serviço para descartar conexões do upstream ao trocar de rede; `UpstreamResolver.resetConnections()`; fuzz de robustez no parser DNS e em pacotes IPv4/UDP/TCP (`RobustnessTest`, 40 testes JVM); 2 testes instrumentados (`androidTest`: asset StevenBlack e DAOs Room em memória); R8 + shrink de recursos com `proguard-rules.pro`; assinatura de release via `android/key.properties` (com fallback para debug) e artefatos `app-release.aab`/`app-release.apk` gerados e verificados; `allowBackup=false`; auditoria de privacidade sem domínios em `logcat` e sem SDKs de coleta; documentação `RELATORIO_FASE4.md`, `POLITICA_PRIVACIDADE.md`, `ASSINATURA_RELEASE.md`, `CHECKLIST_PLAY.md`; CI com formatação e build de AAB release. **Pendente:** executar testes instrumentados no aparelho, confirmar parada/regras no dispositivo e completar a matriz de APIs/OEMs, modo avião/reboot/soak de 30 min e keystore definitiva.
 
 **Tarefas**
 - Matriz de testes em dispositivos/emuladores: Android 12, 13, 14, 15, 16 (API 31–36); Samsung, Xiaomi, Motorola; Wi-Fi, 4G, Wi-Fi+4G, modo avião, VPN revogada externamente, reinício, bateria otimizada/não otimizada, app em background por longo período.
