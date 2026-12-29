@@ -22,7 +22,7 @@ BACKGROUND = (0x0F, 0x0A, 0x1F, 255)
 
 # A área segura do ícone adaptativo é um círculo de 66dp em 108dp (~61%).
 # 60% de margem de segurança garante que nada seja cortado em nenhum OEM.
-SAFE_RATIO = 0.60
+SAFE_RATIO = 0.50
 
 # Densidades Android e tamanho base do ícone legado (48dp).
 DENSITIES = {
