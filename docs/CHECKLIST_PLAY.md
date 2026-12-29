@@ -1,6 +1,6 @@
 # Checklist de publicação na Google Play — e-look
 
-**Pacote:** `br.com.elook` · **minSdk:** 31 (Android 12) · **targetSdk:** 36 · **versão:** 1.0.0 (1)
+**Pacote:** `ai.espalha.elook` · **minSdk:** 31 (Android 12) · **targetSdk:** 36 · **versão:** 1.0.0 (1)
 
 ## 1. Build e assinatura
 - [ ] Keystore de upload definitiva configurada (`docs/ASSINATURA_RELEASE.md`) — a keystore local de teste não deve ser usada em produção.

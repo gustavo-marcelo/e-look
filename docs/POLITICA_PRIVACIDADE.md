@@ -57,4 +57,4 @@ Qualquer alteração será publicada nesta página e refletida na tela "Sobre" d
 
 ## 7. Contato
 
-Dúvidas sobre privacidade podem ser enviadas ao canal de contato informado na página do aplicativo na Google Play Store.
+Dúvidas sobre privacidade podem ser enviadas para **Gustavo Marcelo Costa** — **gustavo@espalha.ai**.

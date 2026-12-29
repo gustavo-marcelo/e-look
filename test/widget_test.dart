@@ -58,6 +58,20 @@ void main() {
     expect(find.text('Proteção desativada'), findsOneWidget);
   });
 
+  testWidgets('aba Sobre no menu inferior exibe desenvolvedor e contato', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Sobre'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sobre o e-look'), findsOneWidget);
+    expect(find.text('Nada é coletado'), findsOneWidget);
+    expect(find.text('Gustavo Marcelo Costa'), findsOneWidget);
+    expect(find.text('gustavo@espalha.ai'), findsOneWidget);
+  });
+
   testWidgets('ativa e para a proteção com consentimento', (tester) async {
     await pumpApp(tester);
 

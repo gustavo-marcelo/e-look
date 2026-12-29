@@ -16,7 +16,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "br.com.elook"
+    namespace = "ai.espalha.elook"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "br.com.elook"
+        applicationId = "ai.espalha.elook"
         // Android 12 ou superior, conforme especificação.
         minSdk = 31
         targetSdk = flutter.targetSdkVersion

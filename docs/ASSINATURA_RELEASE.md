@@ -67,7 +67,7 @@ jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.a
 O build de release está com `isMinifyEnabled = true` e `isShrinkResources = true`.
 As regras ficam em `android/app/proguard-rules.pro` e preservam:
 
-- `br.com.elook.**` (Pigeon, Room, serviço VPN e regras do app);
+- `ai.espalha.elook.**` (Pigeon, Room, serviço VPN e regras do app);
 - implementações de `RoomDatabase` geradas em tempo de compilação;
 - `io.flutter.**` e `io.flutter.plugins.**`;
 - `-dontwarn com.google.android.play.core.**` (deferred components não usados).

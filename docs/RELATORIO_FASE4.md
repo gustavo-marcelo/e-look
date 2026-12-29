@@ -21,8 +21,8 @@
 | Testes instrumentados (`androidTest`) | 3 testes: 2 executados com sucesso no aparelho (asset embutido e DAOs Room em memória) + 1 teste de fluxo VPN/UI com UiAutomator (ativar → consentimento → parar sem travar), bloqueado no aparelho por restrição da MIUI ao instalar APK de teste (`INSTALL_FAILED_USER_RESTRICTED`) |
 
 ### Testes adicionados na Fase 4
-- `android/app/src/test/kotlin/br/com/elook/RobustnessTest.kt` — 3.000 entradas aleatórias para o parser DNS, 3.000 pacotes aleatórios para o parser IPv4/UDP/TCP, cabeçalhos inválidos e linhas extremas no importador `hosts`: nenhuma exceção.
-- `android/app/src/androidTest/kotlin/br/com/elook/data/ElookDatabaseInstrumentedTest.kt` — valida o asset StevenBlack dentro do APK (≥ 80 mil domínios, sem `example.com`/`localhost`) e os DAOs Room (regras, filtros, contadores, poda por retenção e limpeza).
+- `android/app/src/test/kotlin/ai/espalha/elook/RobustnessTest.kt` — 3.000 entradas aleatórias para o parser DNS, 3.000 pacotes aleatórios para o parser IPv4/UDP/TCP, cabeçalhos inválidos e linhas extremas no importador `hosts`: nenhuma exceção.
+- `android/app/src/androidTest/kotlin/ai/espalha/elook/data/ElookDatabaseInstrumentedTest.kt` — valida o asset StevenBlack dentro do APK (≥ 80 mil domínios, sem `example.com`/`localhost`) e os DAOs Room (regras, filtros, contadores, poda por retenção e limpeza).
 
 ---
 
@@ -59,7 +59,7 @@
 ## 3. Auditoria de privacidade
 
 - **Nenhum SDK de analytics, anúncios, crash reporting ou telemetria** nas dependências (`flutter_riverpod`, `intl`, `flutter_localizations`, `okhttp`, `kotlinx-coroutines`, `room`).
-- **Log de consultas apenas local** (Room em `/data/user/0/br.com.elook/databases/elook.db`), sem backup em nuvem (`allowBackup=false`), com retenção configurável e opção de não registrar domínios permitidos.
+- **Log de consultas apenas local** (Room em `/data/user/0/ai.espalha.elook/databases/elook.db`), sem backup em nuvem (`allowBackup=false`), com retenção configurável e opção de não registrar domínios permitidos.
 - **Sem domínios em `logcat`**: não há `Log.*`/`print` com nomes de domínio no código próprio; o gerado pelo Pigeon só registra falha de cancelamento de stream.
 - **Tráfego de saída:** apenas consultas DNS permitidas para o resolvedor escolhido (padrão DoH Cloudflare `1.1.1.1`), via socket protegido (`protect()`) e sem cleartext (`usesCleartextTraffic=false`). Bloqueios nunca saem do aparelho.
 - **Permissões:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — todas justificadas pelo filtro VPN/foreground service e opções do usuário; sem `QUERY_ALL_PACKAGES`.

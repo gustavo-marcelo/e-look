@@ -54,7 +54,7 @@ e-look/
 │   └── PLANO_DO_PROJETO.md
 ├── android/app/src/main/
 │   ├── AndroidManifest.xml
-│   └── kotlin/br/com/elook/
+│   └── kotlin/ai/espalha/elook/
 │       ├── ElookApplication.kt
 │       ├── ElookVpnService.kt          # VpnService, TUN, notificação, ciclo de vida
 │       ├── vpn/
@@ -104,7 +104,7 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 ### Fase 0 — Fundação (≈ 2–3 dias)
 
 **Tarefas**
-- Criar projeto Flutter (`flutter create --platforms=android`); configurar `applicationId=br.com.elook`, `minSdk=31` (Android 12), `targetSdk` atual, `usesCleartextTraffic=false`, tema e ícone.
+- Criar projeto Flutter (`flutter create --platforms=android`); configurar `applicationId=ai.espalha.elook`, `minSdk=31` (Android 12), `targetSdk` atual, `usesCleartextTraffic=false`, tema e ícone.
 - Configurar `AndroidManifest.xml` com `VpnService`, permissões e declarações de foreground service.
 - Definir e gerar o contrato **Pigeon** (`pigeons/elook_api.dart`) com: `startProtection()`, `stopProtection()`, `getStatus()`, `getLogs(filter)`, `clearLogs()`, `getDomains()`, `addDomain()`, `removeDomain()`, `setDomainEnabled()`, `importHosts()`, `getSettings()`, `setSettings()`, `watchLogs()` (stream), `watchStatus()` (stream).
 - Estruturar pastas, DI (Riverpod), tema pt-BR, pipeline de análise (`flutter analyze`, `ktlint` ou `detekt` se adotado), CI simples (build + testes).

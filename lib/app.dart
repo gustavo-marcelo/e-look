@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_theme.dart';
+import 'presentation/about/about_screen.dart';
 import 'presentation/home/home_screen.dart';
 import 'presentation/log/log_blocos_screen.dart';
 import 'presentation/settings/settings_screen.dart';
@@ -62,6 +63,7 @@ class _ElookAppState extends State<ElookApp>
             ),
             LogBlocosScreen(tabController: _logTabController),
             const SettingsScreen(),
+            const AboutScreen(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -83,6 +85,11 @@ class _ElookAppState extends State<ElookApp>
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings),
               label: 'Ajustes',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.info_outline),
+              selectedIcon: Icon(Icons.info),
+              label: 'Sobre',
             ),
           ],
         ),

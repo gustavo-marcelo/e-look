@@ -8,8 +8,8 @@ import 'package:pigeon/pigeon.dart';
   PigeonOptions(
     dartOut: 'lib/core/bridge/elook_api.g.dart',
     dartOptions: DartOptions(),
-    kotlinOut: 'android/app/src/main/kotlin/br/com/elook/ElookApi.g.kt',
-    kotlinOptions: KotlinOptions(package: 'br.com.elook'),
+    kotlinOut: 'android/app/src/main/kotlin/ai/espalha/elook/ElookApi.g.kt',
+    kotlinOptions: KotlinOptions(package: 'ai.espalha.elook'),
     dartPackageName: 'e_look',
   ),
 )

@@ -2,7 +2,7 @@
 
 # Pigeon: as classes de mensagens e a implementação do host são instanciadas
 # pelo código gerado / chamadas de plataforma.
--keep class br.com.elook.** { *; }
+-keep class ai.espalha.elook.** { *; }
 
 # Room: implementações geradas (_Impl) são carregadas por reflexão.
 -keep class * extends androidx.room.RoomDatabase

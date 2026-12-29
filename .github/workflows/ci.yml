@@ -26,7 +26,7 @@ jobs:
         run: |
           dart run pigeon --input pigeons/elook_api.dart
           dart format lib/core/bridge/elook_api.g.dart
-          git diff --exit-code -- lib/core/bridge/elook_api.g.dart android/app/src/main/kotlin/br/com/elook/ElookApi.g.kt
+          git diff --exit-code -- lib/core/bridge/elook_api.g.dart android/app/src/main/kotlin/ai/espalha/elook/ElookApi.g.kt
 
       - name: Formatação Dart
         run: dart format --output=none --set-exit-if-changed lib test pigeons
