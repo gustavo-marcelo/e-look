@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/bridge/elook_api.g.dart';
 import '../../core/formatting.dart';
+import '../about/about_screen.dart';
 import '../settings/settings_controller.dart';
 import 'vpn_controller.dart';
 
@@ -179,9 +180,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         leading: Padding(
           padding: const EdgeInsets.all(8),
-          child: Image.asset('assets/images/logo.webp'),
+          child: Image.asset('assets/images/logo.png'),
         ),
         title: const Text('e-look'),
+        actions: [
+          IconButton(
+            tooltip: 'Sobre e privacidade',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(

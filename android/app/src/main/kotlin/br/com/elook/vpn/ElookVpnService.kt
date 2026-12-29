@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -68,7 +69,8 @@ class ElookVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        uidResolver = UidResolver(packageManager)
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        uidResolver = UidResolver(packageManager, connectivity)
         serviceInstance = this
     }
 
@@ -77,12 +79,7 @@ class ElookVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == VpnConfig.ACTION_STOP) {
             // Encerra imediatamente (também usado pelo botão "Parar" da notificação).
-            lastError = null
-            revoked = false
-            stoppedExplicitly = true
-            cleanup()
-            emitStatus(ProtectionState.OFF)
-            stopSelf()
+            shutdownNow()
             return START_NOT_STICKY
         }
         if (isRunning) return START_STICKY
@@ -135,7 +132,22 @@ class ElookVpnService : VpnService() {
     override fun onRevoke() {
         revoked = true
         cleanup()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         emitStatus(ProtectionState.REVOKED)
+        stopSelf()
+    }
+
+    /// Encerra de forma explícita: fecha a TUN (derruba a VPN), remove a
+    /// notificação e finaliza o serviço. Enquanto a VPN está ativa o sistema
+    /// mantém um binding neste VpnService, então `stopService()` sozinho não
+    /// dispara `onDestroy` enquanto o vínculo existir.
+    private fun shutdownNow() {
+        lastError = null
+        revoked = false
+        stoppedExplicitly = true
+        cleanup()
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        emitStatus(ProtectionState.OFF)
         stopSelf()
     }
 
@@ -245,7 +257,7 @@ class ElookVpnService : VpnService() {
     }
 
     private fun handleUdp(packet: IpPacket, output: FileOutputStream) {
-        val (_, result) = resolveQuery(packet.srcPort, packet.payload) ?: return
+        val (_, result) = resolveQuery(packet, packet.payload) ?: return
         val maxDns = VpnConfig.MTU - 20 - 8
         val response = if (result.response.size > maxDns) {
             // Sinaliza TC=1 para o cliente repetir a consulta via TCP/53.
@@ -264,7 +276,7 @@ class ElookVpnService : VpnService() {
             TcpEvent.Ignore -> Unit
             is TcpEvent.Reply -> writePackets(output, event.packets)
             is TcpEvent.DnsQuery -> {
-                val (_, result) = resolveQuery(packet.srcPort, event.dns) ?: return
+                val (_, result) = resolveQuery(packet, event.dns) ?: return
                 writePackets(output, tcpSessions.submitResponse(packet, result.response))
                 emitLog(result)
             }
@@ -272,7 +284,7 @@ class ElookVpnService : VpnService() {
     }
 
     /// Aplica o filtro ou encaminha ao upstream, devolvendo o resultado e o log da consulta.
-    private fun resolveQuery(srcPort: Int, dnsQuery: ByteArray): Pair<DnsMessage, DnsResult>? {
+    private fun resolveQuery(packet: IpPacket, dnsQuery: ByteArray): Pair<DnsMessage, DnsResult>? {
         val message = DnsCodec.parse(dnsQuery) ?: return null
         val question = message.question ?: return null
         val domain = DnsFilterEngine.normalizeDomain(question.name)
@@ -280,7 +292,15 @@ class ElookVpnService : VpnService() {
 
         val decision = filterEngine.evaluate(domain)
         val startedAt = SystemClock.elapsedRealtime()
-        val identity = runCatching { uidResolver.resolve(srcPort) }.getOrNull()
+        val identity = runCatching {
+            uidResolver.resolve(
+                protocol = packet.protocol,
+                srcIp = packet.srcIp,
+                srcPort = packet.srcPort,
+                dstIp = packet.dstIp,
+                dstPort = packet.dstPort,
+            )
+        }.getOrNull()
 
         val result: DnsResult = if (decision.blocked) {
             blockedCount.incrementAndGet()
@@ -482,7 +502,12 @@ class ElookVpnService : VpnService() {
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, ElookVpnService::class.java))
+            val instance = serviceInstance
+            if (instance != null) {
+                instance.shutdownNow()
+            } else {
+                context.stopService(Intent(context, ElookVpnService::class.java))
+            }
         }
     }
 }

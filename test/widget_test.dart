@@ -41,6 +41,23 @@ void main() {
     expect(find.text('Ajustes'), findsOneWidget);
   });
 
+  testWidgets('abre tela Sobre com foco em privacidade', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byTooltip('Sobre e privacidade'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sobre o e-look'), findsOneWidget);
+    expect(find.text('Nada é coletado'), findsOneWidget);
+    expect(find.textContaining('não coleta'), findsOneWidget);
+    expect(find.text('O que fica só no seu aparelho'), findsOneWidget);
+    expect(find.text('O que sai do aparelho'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Proteção desativada'), findsOneWidget);
+  });
+
   testWidgets('ativa e para a proteção com consentimento', (tester) async {
     await pumpApp(tester);
 

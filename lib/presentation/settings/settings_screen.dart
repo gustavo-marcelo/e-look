@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/bridge/elook_api.g.dart';
 import '../../domain/upstream_presets.dart';
+import '../about/about_screen.dart';
 import '../home/vpn_controller.dart';
 import 'settings_controller.dart';
 
@@ -510,31 +511,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SectionTitle(icon: Icons.info_outline, title: 'Sobre'),
                     const SizedBox(height: 8),
                     Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'e-look 1.0.0',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Filtro DNS local: nenhum domínio consultado sai do dispositivo, '
-                              'exceto a própria consulta ao resolvedor escolhido. Sem telemetria.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Lista embutida baseada em StevenBlack/hosts (licença MIT e fontes atribuídas).',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.privacy_tip_outlined,
+                          color: theme.colorScheme.secondary,
+                        ),
+                        title: const Text('Sobre o e-look e privacidade'),
+                        subtitle: const Text(
+                          'Nada é coletado: o que fica no aparelho, o que sai e limitações.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AboutScreen(),
+                          ),
                         ),
                       ),
                     ),
