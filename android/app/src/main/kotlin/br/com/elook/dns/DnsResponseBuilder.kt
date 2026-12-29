@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 /// Constrói respostas DNS sintéticas (NXDOMAIN, SERVFAIL) preservando ID e pergunta.
 object DnsResponseBuilder {
     private const val FLAG_QR = 0x8000
+    private const val FLAG_AA = 0x0400
     private const val FLAG_RA = 0x0080
     private const val FLAG_RD = 0x0100
     private const val RCODE_MASK = 0x000F
@@ -17,7 +18,7 @@ object DnsResponseBuilder {
         val question = request.question ?: return ByteArray(0)
         val out = ByteArrayOutputStream(128)
 
-        val flags = (request.flags and FLAG_RD) or FLAG_QR or FLAG_RA or (rcode and RCODE_MASK)
+        val flags = (request.flags and FLAG_RD) or FLAG_QR or FLAG_AA or FLAG_RA or (rcode and RCODE_MASK)
         writeUShort(out, request.id)
         writeUShort(out, flags)
         writeUShort(out, 1) // QDCOUNT

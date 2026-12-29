@@ -16,8 +16,8 @@ class NxDomainBuilderTest {
         assertNotNull(parsed)
         assertEquals(0xBEEF, parsed!!.id)
         assertEquals("ads.doubleclick.net", parsed.question?.name)
-        // QR=1, RD=1, RA=1, RCODE=3
-        assertEquals(0x8183, parsed.flags)
+        // QR=1, AA=1, RD=1, RA=1, RCODE=3
+        assertEquals(0x8583, parsed.flags)
         // QDCOUNT=1, ANCOUNT=0, NSCOUNT=1 (SOA), ARCOUNT=0
         assertEquals(1, TunPacket.readUShort(response, 4))
         assertEquals(0, TunPacket.readUShort(response, 6))
@@ -30,7 +30,7 @@ class NxDomainBuilderTest {
         val request = DnsCodec.parse(DnsMessageTest.queryFor("example.com"))!!
         val parsed = DnsCodec.parse(NxDomainBuilder.servfail(request))
         assertNotNull(parsed)
-        assertEquals(0x8182, parsed!!.flags)
+        assertEquals(0x8582, parsed!!.flags)
     }
 
     @Test

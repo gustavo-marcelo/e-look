@@ -11,6 +11,7 @@ data class IpPacket(
     val payload: ByteArray,
     val tcpSeq: Long = 0L,
     val tcpAck: Long = 0L,
+    val tcpFlags: Int = 0,
 )
 
 /// Leitura e construção de pacotes IPv4/UDP/TCP para a interface TUN.
@@ -78,6 +79,7 @@ object TunPacket {
             dstPort = readUShort(raw, ihl + 2),
             tcpSeq = readUInt(raw, ihl + 4),
             tcpAck = readUInt(raw, ihl + 8),
+            tcpFlags = raw[ihl + 13].toInt() and 0xFF,
             payload = raw.copyOfRange(ihl + dataOffset, totalLength),
         )
     }
@@ -116,13 +118,34 @@ object TunPacket {
     fun buildTcpResponse(request: IpPacket, dnsResponse: ByteArray): ByteArray? {
         val maxDns = VpnConfig.MTU - 20 - 20 - 2
         if (dnsResponse.size > maxDns) return null
+        val framed = ByteArray(2 + dnsResponse.size)
+        writeUShort(framed, 0, dnsResponse.size)
+        System.arraycopy(dnsResponse, 0, framed, 2, dnsResponse.size)
+        return buildTcpPacket(
+            request = request,
+            payload = framed,
+            seq = request.tcpAck,
+            ack = (request.tcpSeq + request.payload.size) and 0xFFFF_FFFFL,
+            flags = 0x18, // PSH | ACK
+        )
+    }
+
+    /// Constrói um segmento TCP/53 genérico (SYN-ACK, dados, FIN-ACK) com checksums válidos.
+    fun buildTcpPacket(
+        request: IpPacket,
+        payload: ByteArray,
+        seq: Long,
+        ack: Long,
+        flags: Int,
+    ): ByteArray? {
+        if (payload.size > VpnConfig.MTU - 20 - 20) return null
 
         val srcIp = request.dstIp
         val dstIp = request.srcIp
 
         val ipHeader = ByteArray(20)
         ipHeader[0] = 0x45
-        writeUShort(ipHeader, 2, 20 + 20 + 2 + dnsResponse.size)
+        writeUShort(ipHeader, 2, 20 + 20 + payload.size)
         writeUShort(ipHeader, 4, 0x0001)
         writeUShort(ipHeader, 6, 0x0000)
         ipHeader[8] = 64
@@ -131,20 +154,16 @@ object TunPacket {
         System.arraycopy(dstIp, 0, ipHeader, 16, 4)
         writeUShort(ipHeader, 10, ipv4Checksum(ipHeader))
 
-        val tcp = ByteArray(20)
-        writeUShort(tcp, 0, 53)
-        writeUShort(tcp, 2, request.srcPort)
-        writeUInt(tcp, 4, request.tcpAck)
-        writeUInt(tcp, 8, (request.tcpSeq + request.payload.size) and 0xFFFF_FFFFL)
-        tcp[12] = 0x50 // data offset = 5 palavras (20 bytes)
-        tcp[13] = 0x18 // PSH | ACK
-        writeUShort(tcp, 14, 8192)
-        writeUShort(tcp, 16, 0)
-
-        val segment = ByteArray(20 + 2 + dnsResponse.size)
-        System.arraycopy(tcp, 0, segment, 0, 20)
-        writeUShort(segment, 20, dnsResponse.size)
-        System.arraycopy(dnsResponse, 0, segment, 22, dnsResponse.size)
+        val segment = ByteArray(20 + payload.size)
+        writeUShort(segment, 0, 53)
+        writeUShort(segment, 2, request.srcPort)
+        writeUInt(segment, 4, seq and 0xFFFF_FFFFL)
+        writeUInt(segment, 8, ack and 0xFFFF_FFFFL)
+        segment[12] = 0x50 // data offset = 5 palavras (20 bytes)
+        segment[13] = flags.toByte()
+        writeUShort(segment, 14, 8192)
+        writeUShort(segment, 16, 0)
+        System.arraycopy(payload, 0, segment, 20, payload.size)
         writeUShort(segment, 16, transportChecksum(srcIp, dstIp, PROTOCOL_TCP, segment))
 
         return ipHeader + segment

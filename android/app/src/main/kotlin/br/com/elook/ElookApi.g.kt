@@ -620,6 +620,7 @@ data class DnsLogEntryDto (
 /** Generated class from Pigeon that represents data sent in messages. */
 data class LogFilter (
   val limit: Long,
+  val offset: Long = 0L,
   val action: DnsAction? = null,
   val query: String? = null,
   val packageName: String? = null
@@ -628,15 +629,17 @@ data class LogFilter (
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): LogFilter {
       val limit = pigeonVar_list[0] as Long
-      val action = pigeonVar_list[1] as DnsAction?
-      val query = pigeonVar_list[2] as String?
-      val packageName = pigeonVar_list[3] as String?
-      return LogFilter(limit, action, query, packageName)
+      val offset = pigeonVar_list[1] as Long
+      val action = pigeonVar_list[2] as DnsAction?
+      val query = pigeonVar_list[3] as String?
+      val packageName = pigeonVar_list[4] as String?
+      return LogFilter(limit, offset, action, query, packageName)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       limit,
+      offset,
       action,
       query,
       packageName,
@@ -650,19 +653,20 @@ data class LogFilter (
       return true
     }
     val other = other as LogFilter
-    return ElookApiPigeonUtils.deepEquals(this.limit, other.limit) && ElookApiPigeonUtils.deepEquals(this.action, other.action) && ElookApiPigeonUtils.deepEquals(this.query, other.query) && ElookApiPigeonUtils.deepEquals(this.packageName, other.packageName)
+    return ElookApiPigeonUtils.deepEquals(this.limit, other.limit) && ElookApiPigeonUtils.deepEquals(this.offset, other.offset) && ElookApiPigeonUtils.deepEquals(this.action, other.action) && ElookApiPigeonUtils.deepEquals(this.query, other.query) && ElookApiPigeonUtils.deepEquals(this.packageName, other.packageName)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.limit)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.offset)
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.action)
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.query)
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.packageName)
     return result
   }
   override fun toString(): String {
-    return "LogFilter(limit=$limit, action=$action, query=$query, packageName=$packageName)"
+    return "LogFilter(limit=$limit, offset=$offset, action=$action, query=$query, packageName=$packageName)"
   }
 }
 
@@ -777,6 +781,128 @@ data class DomainRuleDto (
   }
   override fun toString(): String {
     return "DomainRuleDto(id=$id, domain=$domain, matchType=$matchType, category=$category, source=$source, isAllowed=$isAllowed, enabled=$enabled, createdAtMs=$createdAtMs, updatedAtMs=$updatedAtMs)"
+  }
+}
+
+/**
+ * Filtro e paginação da lista de domínios (a lista embutida tem ~85 mil regras).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class DomainQuery (
+  val limit: Long,
+  val offset: Long = 0L,
+  val query: String? = null,
+  val source: DomainSource? = null,
+  val isAllowed: Boolean? = null,
+  val onlyEnabled: Boolean = false
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): DomainQuery {
+      val limit = pigeonVar_list[0] as Long
+      val offset = pigeonVar_list[1] as Long
+      val query = pigeonVar_list[2] as String?
+      val source = pigeonVar_list[3] as DomainSource?
+      val isAllowed = pigeonVar_list[4] as Boolean?
+      val onlyEnabled = pigeonVar_list[5] as Boolean
+      return DomainQuery(limit, offset, query, source, isAllowed, onlyEnabled)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      limit,
+      offset,
+      query,
+      source,
+      isAllowed,
+      onlyEnabled,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as DomainQuery
+    return ElookApiPigeonUtils.deepEquals(this.limit, other.limit) && ElookApiPigeonUtils.deepEquals(this.offset, other.offset) && ElookApiPigeonUtils.deepEquals(this.query, other.query) && ElookApiPigeonUtils.deepEquals(this.source, other.source) && ElookApiPigeonUtils.deepEquals(this.isAllowed, other.isAllowed) && ElookApiPigeonUtils.deepEquals(this.onlyEnabled, other.onlyEnabled)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.limit)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.offset)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.query)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.source)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.isAllowed)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.onlyEnabled)
+    return result
+  }
+  override fun toString(): String {
+    return "DomainQuery(limit=$limit, offset=$offset, query=$query, source=$source, isAllowed=$isAllowed, onlyEnabled=$onlyEnabled)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class DomainPage (
+  val items: List<DomainRuleDto>,
+  val total: Long,
+  val blockedCount: Long,
+  val allowedCount: Long,
+  val builtinCount: Long,
+  val userCount: Long,
+  val importedCount: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): DomainPage {
+      val items = pigeonVar_list[0] as List<DomainRuleDto>
+      val total = pigeonVar_list[1] as Long
+      val blockedCount = pigeonVar_list[2] as Long
+      val allowedCount = pigeonVar_list[3] as Long
+      val builtinCount = pigeonVar_list[4] as Long
+      val userCount = pigeonVar_list[5] as Long
+      val importedCount = pigeonVar_list[6] as Long
+      return DomainPage(items, total, blockedCount, allowedCount, builtinCount, userCount, importedCount)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      items,
+      total,
+      blockedCount,
+      allowedCount,
+      builtinCount,
+      userCount,
+      importedCount,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as DomainPage
+    return ElookApiPigeonUtils.deepEquals(this.items, other.items) && ElookApiPigeonUtils.deepEquals(this.total, other.total) && ElookApiPigeonUtils.deepEquals(this.blockedCount, other.blockedCount) && ElookApiPigeonUtils.deepEquals(this.allowedCount, other.allowedCount) && ElookApiPigeonUtils.deepEquals(this.builtinCount, other.builtinCount) && ElookApiPigeonUtils.deepEquals(this.userCount, other.userCount) && ElookApiPigeonUtils.deepEquals(this.importedCount, other.importedCount)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.items)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.total)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.blockedCount)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.allowedCount)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.builtinCount)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.userCount)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.importedCount)
+    return result
+  }
+  override fun toString(): String {
+    return "DomainPage(items=$items, total=$total, blockedCount=$blockedCount, allowedCount=$allowedCount, builtinCount=$builtinCount, userCount=$userCount, importedCount=$importedCount)"
   }
 }
 
@@ -903,6 +1029,16 @@ private open class ElookApiPigeonCodec : StandardMessageCodec() {
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          DomainQuery.fromList(it)
+        }
+      }
+      140.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          DomainPage.fromList(it)
+        }
+      }
+      141.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           AppSettingsDto.fromList(it)
         }
       }
@@ -951,8 +1087,16 @@ private open class ElookApiPigeonCodec : StandardMessageCodec() {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is AppSettingsDto -> {
+      is DomainQuery -> {
         stream.write(139)
+        writeValue(stream, value.toList())
+      }
+      is DomainPage -> {
+        stream.write(140)
+        writeValue(stream, value.toList())
+      }
+      is AppSettingsDto -> {
+        stream.write(141)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -980,8 +1124,8 @@ interface ElookHostApi {
   suspend fun getLogStats(): LogStats
   /** Apaga todos os registros de log. */
   suspend fun clearLogs()
-  /** Lista de regras de domínio (bloqueios e exceções). */
-  suspend fun getDomains(): List<DomainRuleDto>
+  /** Lista paginada de regras de domínio (bloqueios e exceções). */
+  suspend fun getDomains(query: DomainQuery): DomainPage
   /** Adiciona uma regra de domínio criada pelo usuário. */
   suspend fun addDomain(domain: String, matchType: DomainMatchType, category: String, isAllowed: Boolean)
   /** Remove uma regra criada pelo usuário ou importada. */
@@ -1141,10 +1285,12 @@ interface ElookHostApi {
       run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.e_look.ElookHostApi.getDomains$separatedMessageChannelSuffix", codec)
         if (api != null) {
-          channel.setMessageHandler { _, reply ->
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val queryArg = args[0] as DomainQuery
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                listOf(api.getDomains())
+                listOf(api.getDomains(queryArg))
               } catch (exception: Throwable) {
                 ElookApiPigeonUtils.wrapError(exception)
               }

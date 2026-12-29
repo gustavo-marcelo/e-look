@@ -39,18 +39,24 @@ object DnsCodec {
         if (qdCount == 0) return DnsMessage(id, flags, null)
 
         val nameResult = readName(data, 12) ?: return null
-        val (name, afterName) = nameResult
+        val (name, afterName, rawNameLength) = nameResult
         if (afterName + 4 > data.size) return null
 
         val qtype = readUShort(data, afterName)
         val qclass = readUShort(data, afterName + 2)
-        val questionEnd = afterName + 4
+
+        // O QNAME é ecoado byte a byte (incluindo ponteiros de compressão, que
+        // apontam para o offset 12 e continuam válidos na resposta construída).
+        val rawQuestion = ByteArray(rawNameLength + 4)
+        System.arraycopy(data, 12, rawQuestion, 0, rawNameLength)
+        writeUShort(rawQuestion, rawNameLength, qtype)
+        writeUShort(rawQuestion, rawNameLength + 2, qclass)
 
         return DnsMessage(
             id = id,
             flags = flags,
             question = DnsQuestion(
-                raw = data.copyOfRange(12, questionEnd),
+                raw = rawQuestion,
                 name = name,
                 qtype = qtype,
                 qclass = qclass,
@@ -71,8 +77,10 @@ object DnsCodec {
         else -> "TYPE$qtype"
     }
 
+    private data class NameRead(val name: String, val nextOffset: Int, val rawLength: Int)
+
     /// Decodifica um nome DNS, seguindo ponteiros de compressão RFC 1035 com limite de saltos.
-    private fun readName(data: ByteArray, startOffset: Int): Pair<String, Int>? {
+    private fun readName(data: ByteArray, startOffset: Int): NameRead? {
         val labels = mutableListOf<String>()
         var offset = startOffset
         var nextOffset: Int? = null
@@ -88,7 +96,7 @@ object DnsCodec {
             if ((length and 0xC0) == 0xC0) {
                 if (offset + 1 >= data.size) return null
                 val pointer = ((length and 0x3F) shl 8) or (data[offset + 1].toInt() and 0xFF)
-                if (pointer >= data.size || ++jumps > MAX_POINTER_JUMPS) return null
+                if (pointer < 12 || pointer >= data.size || ++jumps > MAX_POINTER_JUMPS) return null
                 if (nextOffset == null) nextOffset = offset + 2
                 offset = pointer
                 continue
@@ -103,10 +111,15 @@ object DnsCodec {
         }
 
         val endOffset = nextOffset ?: return null
-        return labels.joinToString(".") to endOffset
+        return NameRead(labels.joinToString("."), endOffset, endOffset - startOffset)
     }
 
     fun readUShort(data: ByteArray, offset: Int): Int {
         return ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF)
+    }
+
+    private fun writeUShort(data: ByteArray, offset: Int, value: Int) {
+        data[offset] = ((value ushr 8) and 0xFF).toByte()
+        data[offset + 1] = (value and 0xFF).toByte()
     }
 }

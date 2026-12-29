@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 (acompanha `docs/ESPECIFICACAO.md`)
 **Data:** 2026-12-29
-**Status:** Aguardando aprovação da especificação para iniciar a implementação
+**Status:** Em implementação (Fases 0–2 implementadas e validadas em testes locais; validação em dispositivo físico pendente; Fase 3 a seguir)
 
 ---
 
@@ -33,14 +33,14 @@ Construir o **e-look**, aplicativo Flutter exclusivo para Android que atua como 
 | Min / Target SDK | minSdk 31 (Android 12), targetSdk mais recente estável | Conforme definição do projeto: Android 12 ou superior |
 | Idioma | pt-BR (`flutter_localizations`) | Público-alvo |
 
-### Decisões a confirmar antes de começar a codar
+### Decisões confirmadas (29/12/2026)
 
-1. **Abordagem VPN sem root** está aprovada? (Alternativa root/sistema não é distribuível na Play Store — ver especificação §1.)
-2. **Fonte e tamanho da lista inicial** de domínios de propaganda: lista própria curada (~centenas a poucos milhares), ou importar uma lista pública conhecida (ex.: StevenBlack / EasyList hosts) com verificação de licença?
-3. **Upstream padrão:** DoH (Cloudflare `1.1.1.1`), DoT ou UDP/53? Recomendação: DoH com fallback configurável.
-4. **Log de domínios permitidos:** habilitado por padrão (necessário para "informar quais sites estão sendo requisitados") com opção de desligar por privacidade — confirmar.
-5. **Retenção do log:** padrão 7 dias / 5.000 registros — confirmar.
-6. **Auto-start após boot:** desligado por padrão — confirmar.
+1. **Abordagem VPN sem root (DNS-only)** aprovada.
+2. **Lista inicial:** StevenBlack/hosts variante padrão (`adware + malware`, sem extensões), ~85.523 domínios, MIT agregador com fontes atribuídas em `assets/blocklist/ATTRIBUTION.md` (inclui fontes não comerciais — ver aviso de licença).
+3. **Upstream padrão:** DoH Cloudflare `https://1.1.1.1/dns-query`, configurável para DoT/UDP e outros presets.
+4. **Log de domínios permitidos:** habilitado por padrão, com opção de desligar por privacidade.
+5. **Retenção do log:** 7 dias ou 5.000 registros (o que vier primeiro), configurável.
+6. **Auto-start após boot:** desligado por padrão.
 
 ---
 
@@ -88,7 +88,7 @@ e-look/
 │       ├── log/                        # abas: Log de requisições / Sites bloqueados
 │       ├── settings/                   # upstream, retenção, boot, privacidade
 │       └── widgets/
-├── assets/blocklist/domains.txt        # lista inicial versionada
+├── assets/blocklist/hosts-stevenblack.txt  # lista inicial StevenBlack (MIT) + licença/atribuição
 ├── pigeons/elook_api.dart              # contrato Pigeon (fonte da verdade)
 ├── test/                               # testes Dart
 ├── android/app/src/test/               # testes JVM Kotlin
@@ -119,7 +119,7 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 1. `ElookVpnService`: `onStartCommand`, `VpnService.prepare()`, `Builder` com endereço/rota/DNS virtual (IPv4; IPv6 opcional), notificação persistente com status e contador de bloqueios, `onDestroy` limpo, tratamento de `onRevoke()` (usuário revoga VPN nas configurações).
 2. `TunPacket`: leitura de datagramas IP, validação de cabeçalho IPv4 (e IPv6), extração de UDP/TCP e portas 53, construção do pacote de resposta com IP/porta de origem trocados e checksums corretos.
 3. `DnsMessage`: parser/serializador de mensagens DNS (header, pergunta, resposta, compressão de nomes para permitir respostas upstream: preservar offset/bytes da pergunta; suporte a TCP 53 com prefixo de 2 bytes).
-4. `NxDomainBuilder`: montar resposta `NXDOMAIN` com o mesmo ID/flags/pergunta, TTL baixo (60 s) e `SOA` opcional.
+4. `NxDomainBuilder`: montar resposta `NXDOMAIN` com o mesmo ID/flags/pergunta (QR/AA/RD/RA) e `SOA` em TTL 0 para efeito imediato.
 5. `UpstreamResolver`: encaminhar via `protect()` para DoH (padrão), DoT e UDP/53; timeout configurável (~3 s), `SERVFAIL` em falha, métrica de latência.
 6. `DnsFilterEngine`: carregar regras do Room em cache em memória (mapa + sufixos), normalização IDNA/minúsculas, precedência exata > allowlist > subdomínio, atualização incremental sem reiniciar o VPN.
 7. `PrivateDnsDetector` e aviso de DNS privado estrito; tratamento de modo avião/troca de rede (reabrir sockets upstream quando necessário).
@@ -130,7 +130,9 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ---
 
-### Fase 2 — Persistência, lista e atribuição de app (≈ 1 semana)
+### Fase 2 — Persistência, lista e atribuição de app (≈ 1 semana) — *implementada*
+
+> **Implementação:** Room 2.8.5 (`ElookDatabase`, `DomainRuleDao`, `DnsLogDao`), `ElookRepository`, `Preferences` (SharedPreferences), `BlocklistImporter` + `assets/blocklist/hosts-stevenblack.txt` (85.523 domínios, seed transacional versionado), `UidResolver` (`/proc/net/{udp,tcp,udp6,tcp6}` → UID → `PackageManager`, cache 2 s, fallback "App não identificado"), log assíncrono no `VpnService` com flag de privacidade e limpeza por retenção (7 dias / 5.000), ponte Pigeon completa, `BootReceiver` condicionado a `autoStartOnBoot` (desligado por padrão). Falta a importação por arquivo via SAF na UI (Fase 3) e a validação em dispositivo físico.
 
 **Tarefas**
 - Room: entidades `DomainRule`, `DnsLogEntry`, DAOs com índices e paginação (`PagingSource` ou consulta com limite), migrações versionadas, limpeza automática por retenção.

@@ -361,10 +361,16 @@ class UpstreamResolver(
 
     companion object {
         const val DEFAULT_DOH = "https://1.1.1.1/dns-query"
+        private const val IPV4_PATTERN = "^\\d{1,3}(\\.\\d{1,3}){3}$"
 
-        private fun isIpLiteral(host: String): Boolean {
-            return runCatching { InetAddress.getByName(host).hostAddress == host }
-                .getOrDefault(false)
+        /// Identifica literais IPv4/IPv6 **sem** acionar o resolvedor do sistema
+        /// (que causaria loop pela própria interface TUN).
+        internal fun isIpLiteral(host: String): Boolean {
+            val bare = host.removePrefix("[").removeSuffix("]")
+            if (IPV4_PATTERN.toRegex().matches(bare)) {
+                return bare.split('.').all { it.toIntOrNull() in 0..255 }
+            }
+            return bare.contains(':') && bare.none { it.isLetter() && it !in 'a'..'f' && it !in 'A'..'F' }
         }
     }
 }

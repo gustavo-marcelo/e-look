@@ -75,9 +75,16 @@ class DnsLogEntryDto {
 }
 
 class LogFilter {
-  LogFilter({required this.limit, this.action, this.query, this.packageName});
+  LogFilter({
+    required this.limit,
+    this.offset = 0,
+    this.action,
+    this.query,
+    this.packageName,
+  });
 
   int limit;
+  int offset;
   DnsAction? action;
   String? query;
   String? packageName;
@@ -117,6 +124,45 @@ class DomainRuleDto {
   bool enabled;
   int createdAtMs;
   int updatedAtMs;
+}
+
+/// Filtro e paginação da lista de domínios (a lista embutida tem ~85 mil regras).
+class DomainQuery {
+  DomainQuery({
+    required this.limit,
+    this.offset = 0,
+    this.query,
+    this.source,
+    this.isAllowed,
+    this.onlyEnabled = false,
+  });
+
+  int limit;
+  int offset;
+  String? query;
+  DomainSource? source;
+  bool? isAllowed;
+  bool onlyEnabled;
+}
+
+class DomainPage {
+  DomainPage({
+    required this.items,
+    required this.total,
+    required this.blockedCount,
+    required this.allowedCount,
+    required this.builtinCount,
+    required this.userCount,
+    required this.importedCount,
+  });
+
+  List<DomainRuleDto> items;
+  int total;
+  int blockedCount;
+  int allowedCount;
+  int builtinCount;
+  int userCount;
+  int importedCount;
 }
 
 class AppSettingsDto {
@@ -174,9 +220,9 @@ abstract class ElookHostApi {
   @async
   void clearLogs();
 
-  /// Lista de regras de domínio (bloqueios e exceções).
+  /// Lista paginada de regras de domínio (bloqueios e exceções).
   @async
-  List<DomainRuleDto> getDomains();
+  DomainPage getDomains(DomainQuery query);
 
   /// Adiciona uma regra de domínio criada pelo usuário.
   @async

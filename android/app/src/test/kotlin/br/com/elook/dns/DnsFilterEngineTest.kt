@@ -71,6 +71,45 @@ class DnsFilterEngineTest {
     }
 
     @Test
+    fun `regra exata nao bloqueia dominio pai nem outros subdominios`() {
+        val engine = DnsFilterEngine(
+            listOf(FilterRule("ads.exemplo.com", RuleMatchType.EXACT)),
+        )
+        assertTrue(engine.evaluate("ads.exemplo.com").blocked)
+        assertFalse(engine.evaluate("a.ads.exemplo.com").blocked)
+        assertFalse(engine.evaluate("exemplo.com").blocked)
+    }
+
+    @Test
+    fun `regra mais profunda vence e allowlist nao e atropelada por regra rasa`() {
+        val engine = DnsFilterEngine(
+            listOf(
+                FilterRule("exemplo.com", RuleMatchType.SUBDOMAIN),
+                FilterRule("api.exemplo.com", RuleMatchType.SUBDOMAIN, isAllowed = true),
+                FilterRule("ads.api.exemplo.com", RuleMatchType.SUBDOMAIN),
+            ),
+        )
+        assertTrue(engine.evaluate("banner.exemplo.com").blocked)
+        assertFalse(engine.evaluate("api.exemplo.com").blocked)
+        assertTrue(engine.evaluate("ads.api.exemplo.com").blocked)
+    }
+
+    @Test
+    fun `index responde rapido com lista do tamanho da StevenBlack`() {
+        val rules = (0 until 85_000).map { FilterRule("domain$it.ads.example.net", id = it.toLong()) }
+        val engine = DnsFilterEngine(rules)
+        assertEquals(85_000, engine.ruleCount())
+
+        val started = System.nanoTime()
+        val blocked = engine.evaluate("sub.domain4242.ads.example.net")
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue(blocked.blocked)
+        assertEquals(4242L, blocked.rule?.id)
+        assertTrue("Consulta levou ${elapsedMs}ms", elapsedMs < 200)
+        assertFalse(engine.evaluate("example.com").blocked)
+    }
+
+    @Test
     fun `lista inicial de teste bloqueia dominios conhecidos`() {
         val engine = DnsFilterEngine(DnsFilterEngine.initialTestRules())
         assertTrue(engine.evaluate("googleads.g.doubleclick.net").blocked)

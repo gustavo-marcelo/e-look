@@ -508,9 +508,17 @@ class DnsLogEntryDto {
 }
 
 class LogFilter {
-  LogFilter({required this.limit, this.action, this.query, this.packageName});
+  LogFilter({
+    required this.limit,
+    this.offset = 0,
+    this.action,
+    this.query,
+    this.packageName,
+  });
 
   int limit;
+
+  int offset;
 
   DnsAction? action;
 
@@ -519,7 +527,7 @@ class LogFilter {
   String? packageName;
 
   List<Object?> _toList() {
-    return <Object?>[limit, action, query, packageName];
+    return <Object?>[limit, offset, action, query, packageName];
   }
 
   Object encode() {
@@ -530,9 +538,10 @@ class LogFilter {
     result as List<Object?>;
     return LogFilter(
       limit: result[0]! as int,
-      action: result[1] as DnsAction?,
-      query: result[2] as String?,
-      packageName: result[3] as String?,
+      offset: result[1]! as int,
+      action: result[2] as DnsAction?,
+      query: result[3] as String?,
+      packageName: result[4] as String?,
     );
   }
 
@@ -546,6 +555,7 @@ class LogFilter {
       return true;
     }
     return _deepEquals(limit, other.limit) &&
+        _deepEquals(offset, other.offset) &&
         _deepEquals(action, other.action) &&
         _deepEquals(query, other.query) &&
         _deepEquals(packageName, other.packageName);
@@ -557,7 +567,7 @@ class LogFilter {
 
   @override
   String toString() {
-    return 'LogFilter(limit: $limit, action: $action, query: $query, packageName: $packageName)';
+    return 'LogFilter(limit: $limit, offset: $offset, action: $action, query: $query, packageName: $packageName)';
   }
 }
 
@@ -709,6 +719,158 @@ class DomainRuleDto {
   }
 }
 
+/// Filtro e paginação da lista de domínios (a lista embutida tem ~85 mil regras).
+class DomainQuery {
+  DomainQuery({
+    required this.limit,
+    this.offset = 0,
+    this.query,
+    this.source,
+    this.isAllowed,
+    this.onlyEnabled = false,
+  });
+
+  int limit;
+
+  int offset;
+
+  String? query;
+
+  DomainSource? source;
+
+  bool? isAllowed;
+
+  bool onlyEnabled;
+
+  List<Object?> _toList() {
+    return <Object?>[limit, offset, query, source, isAllowed, onlyEnabled];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static DomainQuery decode(Object result) {
+    result as List<Object?>;
+    return DomainQuery(
+      limit: result[0]! as int,
+      offset: result[1]! as int,
+      query: result[2] as String?,
+      source: result[3] as DomainSource?,
+      isAllowed: result[4] as bool?,
+      onlyEnabled: result[5]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! DomainQuery || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(limit, other.limit) &&
+        _deepEquals(offset, other.offset) &&
+        _deepEquals(query, other.query) &&
+        _deepEquals(source, other.source) &&
+        _deepEquals(isAllowed, other.isAllowed) &&
+        _deepEquals(onlyEnabled, other.onlyEnabled);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'DomainQuery(limit: $limit, offset: $offset, query: $query, source: $source, isAllowed: $isAllowed, onlyEnabled: $onlyEnabled)';
+  }
+}
+
+class DomainPage {
+  DomainPage({
+    required this.items,
+    required this.total,
+    required this.blockedCount,
+    required this.allowedCount,
+    required this.builtinCount,
+    required this.userCount,
+    required this.importedCount,
+  });
+
+  List<DomainRuleDto> items;
+
+  int total;
+
+  int blockedCount;
+
+  int allowedCount;
+
+  int builtinCount;
+
+  int userCount;
+
+  int importedCount;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      items,
+      total,
+      blockedCount,
+      allowedCount,
+      builtinCount,
+      userCount,
+      importedCount,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static DomainPage decode(Object result) {
+    result as List<Object?>;
+    return DomainPage(
+      items: (result[0]! as List<Object?>).cast<DomainRuleDto>(),
+      total: result[1]! as int,
+      blockedCount: result[2]! as int,
+      allowedCount: result[3]! as int,
+      builtinCount: result[4]! as int,
+      userCount: result[5]! as int,
+      importedCount: result[6]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! DomainPage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(items, other.items) &&
+        _deepEquals(total, other.total) &&
+        _deepEquals(blockedCount, other.blockedCount) &&
+        _deepEquals(allowedCount, other.allowedCount) &&
+        _deepEquals(builtinCount, other.builtinCount) &&
+        _deepEquals(userCount, other.userCount) &&
+        _deepEquals(importedCount, other.importedCount);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'DomainPage(items: $items, total: $total, blockedCount: $blockedCount, allowedCount: $allowedCount, builtinCount: $builtinCount, userCount: $userCount, importedCount: $importedCount)';
+  }
+}
+
 class AppSettingsDto {
   AppSettingsDto({
     required this.upstreamType,
@@ -843,8 +1005,14 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is DomainRuleDto) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is AppSettingsDto) {
+    } else if (value is DomainQuery) {
       buffer.putUint8(139);
+      writeValue(buffer, value.encode());
+    } else if (value is DomainPage) {
+      buffer.putUint8(140);
+      writeValue(buffer, value.encode());
+    } else if (value is AppSettingsDto) {
+      buffer.putUint8(141);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -880,6 +1048,10 @@ class _PigeonCodec extends StandardMessageCodec {
       case 138:
         return DomainRuleDto.decode(readValue(buffer)!);
       case 139:
+        return DomainQuery.decode(readValue(buffer)!);
+      case 140:
+        return DomainPage.decode(readValue(buffer)!);
+      case 141:
         return AppSettingsDto.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1037,8 +1209,8 @@ class ElookHostApi {
     );
   }
 
-  /// Lista de regras de domínio (bloqueios e exceções).
-  Future<List<DomainRuleDto>> getDomains() async {
+  /// Lista paginada de regras de domínio (bloqueios e exceções).
+  Future<DomainPage> getDomains(DomainQuery query) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.e_look.ElookHostApi.getDomains$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1046,14 +1218,16 @@ class ElookHostApi {
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[query],
+    );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
       pigeonVar_replyList,
       pigeonVar_channelName,
       isNullValid: false,
     );
-    return (pigeonVar_replyValue! as List<Object?>).cast<DomainRuleDto>();
+    return pigeonVar_replyValue! as DomainPage;
   }
 
   /// Adiciona uma regra de domínio criada pelo usuário.

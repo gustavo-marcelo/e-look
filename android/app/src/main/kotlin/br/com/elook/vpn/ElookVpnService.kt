@@ -14,18 +14,30 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import br.com.elook.DnsAction
 import br.com.elook.DnsLogEntryDto
-import br.com.elook.bridge.ElookBridge
 import br.com.elook.FlutterError
 import br.com.elook.MainActivity
 import br.com.elook.ProtectionState
 import br.com.elook.VpnStatus
-import br.com.elook.dns.DnsFilterEngine
+import br.com.elook.attribution.UidResolver
+import br.com.elook.bridge.ElookBridge
+import br.com.elook.data.DnsLogEntity
+import br.com.elook.data.ElookRepository
+import br.com.elook.data.Preferences
 import br.com.elook.dns.DnsCodec
+import br.com.elook.dns.DnsFilterEngine
+import br.com.elook.dns.DnsMessage
 import br.com.elook.dns.NxDomainBuilder
 import br.com.elook.dns.UpstreamResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Serviço VPN em modo DNS-only: anuncia 10.0.0.53 como servidor DNS do sistema
@@ -38,11 +50,26 @@ import java.io.IOException
 class ElookVpnService : VpnService() {
     private var tunFd: ParcelFileDescriptor? = null
     private var tunThread: Thread? = null
-    private var filterEngine = DnsFilterEngine(DnsFilterEngine.initialTestRules())
-    private var upstream = UpstreamResolver(this)
+    private val filterEngine = DnsFilterEngine()
+    private val upstream = UpstreamResolver(this)
+    private val tcpSessions = TcpSessionStore()
     private val writeLock = Any()
+    private val queryCount = AtomicLong()
+    private val blockedCount = AtomicLong()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var uidResolver: UidResolver
+    private val rulesListener = { reloadRules() }
+    private var lastRefreshMs = 0L
+    private var logSequence = 0L
     private var stopped = false
     private var revoked = false
+    private var lastError: String? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        uidResolver = UidResolver(packageManager)
+        serviceInstance = this
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,9 +82,20 @@ class ElookVpnService : VpnService() {
 
         stopped = false
         revoked = false
+        lastError = null
+        queryCount.set(0)
+        blockedCount.set(0)
         emitStatus(ProtectionState.STARTING)
 
         try {
+            val p = Preferences(this)
+            upstream.configure(p.upstreamType, p.upstreamEndpoint)
+            runBlocking(Dispatchers.IO) {
+                ElookRepository.ensureBuiltinSeeded()
+                filterEngine.replaceRules(ElookRepository.loadEnabledRules())
+            }
+            ElookRepository.addRulesListener(rulesListener)
+
             startVpnForeground()
             val fd = Builder()
                 .addAddress(VpnConfig.VPN_ADDRESS, VpnConfig.VPN_PREFIX)
@@ -76,7 +114,8 @@ class ElookVpnService : VpnService() {
             }
             emitStatus(ProtectionState.ACTIVE)
         } catch (error: Exception) {
-            emitStatus(ProtectionState.ERROR, error.message)
+            // Mantém o erro: onDestroy emitirá ERROR, não OFF.
+            lastError = error.message ?: "Falha ao iniciar a VPN"
             cleanup()
             stopSelf()
             return START_NOT_STICKY
@@ -94,8 +133,25 @@ class ElookVpnService : VpnService() {
 
     override fun onDestroy() {
         cleanup()
-        if (!revoked) emitStatus(ProtectionState.OFF)
+        serviceScope.cancel()
+        serviceInstance = null
+        val error = lastError
+        if (revoked) {
+            // REVOKED já foi emitido em onRevoke().
+        } else if (error != null) {
+            emitStatus(ProtectionState.ERROR, error)
+        } else {
+            emitStatus(ProtectionState.OFF)
+        }
         super.onDestroy()
+    }
+
+    private fun reloadRules() {
+        serviceScope.launch {
+            runCatching {
+                filterEngine.replaceRules(ElookRepository.loadEnabledRules())
+            }
+        }
     }
 
     private fun startVpnForeground() {
@@ -139,7 +195,9 @@ class ElookVpnService : VpnService() {
         return Notification.Builder(this, VpnConfig.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("e-look protegendo sua rede")
-            .setContentText("Filtro DNS ativo · toque para abrir")
+            .setContentText(
+                "${blockedCount.get()} bloqueios · ${queryCount.get()} consultas · toque para abrir",
+            )
             .setContentIntent(openApp)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Parar", stopIntent)
             .setOngoing(true)
@@ -151,7 +209,6 @@ class ElookVpnService : VpnService() {
         val input = FileInputStream(fd.fileDescriptor)
         val output = FileOutputStream(fd.fileDescriptor)
         val buffer = ByteArray(VpnConfig.MTU + 256)
-        var logSequence = 0L
 
         while (!stopped) {
             val length = try {
@@ -164,84 +221,203 @@ class ElookVpnService : VpnService() {
             val packet = TunPacket.parse(buffer, length) ?: continue
             if (packet.dstPort != 53) continue
 
-            val message = DnsCodec.parse(packet.payload) ?: continue
-            val question = message.question ?: continue
-            val domain = DnsFilterEngine.normalizeDomain(question.name)
-            if (domain.isEmpty()) continue
+            try {
+                when (packet.protocol) {
+                    TunPacket.PROTOCOL_UDP -> handleUdp(packet, output)
+                    TunPacket.PROTOCOL_TCP -> handleTcp(packet, output)
+                }
+            } catch (_: IOException) {
+                break
+            } catch (_: Exception) {
+                // Pacote malformado não pode derrubar o serviço.
+            }
+        }
+    }
 
-            val decision = filterEngine.evaluate(domain)
-            val startedAt = SystemClock.elapsedRealtime()
+    private fun handleUdp(packet: IpPacket, output: FileOutputStream) {
+        val (_, result) = resolveQuery(packet.srcPort, packet.payload) ?: return
+        val maxDns = VpnConfig.MTU - 20 - 8
+        val response = if (result.response.size > maxDns) {
+            // Sinaliza TC=1 para o cliente repetir a consulta via TCP/53.
+            val truncated = result.response.copyOf(maxDns)
+            truncated[2] = (truncated[2].toInt() or 0x02).toByte()
+            truncated
+        } else {
+            result.response
+        }
+        TunPacket.buildUdpResponse(packet, response)?.let { writePacket(output, it) }
+        emitLog(result)
+    }
 
-            val result: DnsResult = if (decision.blocked) {
+    private fun handleTcp(packet: IpPacket, output: FileOutputStream) {
+        when (val event = tcpSessions.handle(packet)) {
+            TcpEvent.Ignore -> Unit
+            is TcpEvent.Reply -> writePackets(output, event.packets)
+            is TcpEvent.DnsQuery -> {
+                val (_, result) = resolveQuery(packet.srcPort, event.dns) ?: return
+                writePackets(output, tcpSessions.submitResponse(packet, result.response))
+                emitLog(result)
+            }
+        }
+    }
+
+    /// Aplica o filtro ou encaminha ao upstream, devolvendo o resultado e o log da consulta.
+    private fun resolveQuery(srcPort: Int, dnsQuery: ByteArray): Pair<DnsMessage, DnsResult>? {
+        val message = DnsCodec.parse(dnsQuery) ?: return null
+        val question = message.question ?: return null
+        val domain = DnsFilterEngine.normalizeDomain(question.name)
+        if (domain.isEmpty()) return null
+
+        val decision = filterEngine.evaluate(domain)
+        val startedAt = SystemClock.elapsedRealtime()
+        val identity = runCatching { uidResolver.resolve(srcPort) }.getOrNull()
+
+        val result: DnsResult = if (decision.blocked) {
+            blockedCount.incrementAndGet()
+            DnsResult(
+                response = NxDomainBuilder.build(message),
+                action = DnsAction.BLOCKED,
+                domain = domain,
+                qtype = DnsCodec.qtypeName(question.qtype),
+                latencyMs = 0L,
+                uid = identity?.uid?.toLong(),
+                packageName = identity?.packageName,
+                appLabel = identity?.appLabel,
+                matchedRuleId = decision.rule?.id,
+                detail = decision.rule?.domain,
+            )
+        } else {
+            val upstreamResponse = try {
+                upstream.resolve(dnsQuery)
+            } catch (error: Exception) {
+                null
+            }
+            if (upstreamResponse != null && isValidUpstreamResponse(message.id, upstreamResponse)) {
                 DnsResult(
-                    response = NxDomainBuilder.build(message),
-                    action = DnsAction.BLOCKED,
-                    detail = decision.rule?.domain,
-                )
-            } else {
-                try {
-                    DnsResult(upstream.resolve(packet.payload), DnsAction.ALLOWED, null)
-                } catch (error: Exception) {
-                    DnsResult(
-                        response = NxDomainBuilder.servfail(message),
-                        action = DnsAction.ERROR,
-                        detail = error.message,
-                    )
-                }
-            }
-
-            val latencyMs = SystemClock.elapsedRealtime() - startedAt
-            val reply = when (packet.protocol) {
-                TunPacket.PROTOCOL_UDP -> TunPacket.buildUdpResponse(packet, result.response)
-                TunPacket.PROTOCOL_TCP ->
-                    if (packet.payload.size >= 2) TunPacket.buildTcpResponse(packet, result.response)
-                    else null
-                else -> null
-            }
-            if (reply != null) {
-                try {
-                    synchronized(writeLock) { output.write(reply) }
-                } catch (_: IOException) {
-                    break
-                }
-            }
-
-            // Fase 2: substituir por escrita em Room + resolução de UID/app.
-            ElookBridge.emitLog(
-                DnsLogEntryDto(
-                    id = ++logSequence,
-                    timestampMs = System.currentTimeMillis(),
+                    response = upstreamResponse,
+                    action = DnsAction.ALLOWED,
                     domain = domain,
                     qtype = DnsCodec.qtypeName(question.qtype),
-                    action = result.action,
-                    uid = null,
-                    packageName = null,
-                    appLabel = null,
+                    latencyMs = 0L,
+                    uid = identity?.uid?.toLong(),
+                    packageName = identity?.packageName,
+                    appLabel = identity?.appLabel,
                     matchedRuleId = null,
-                    latencyMs = latencyMs,
-                    detail = result.detail,
-                ),
-            )
+                    detail = null,
+                )
+            } else {
+                DnsResult(
+                    response = NxDomainBuilder.servfail(message),
+                    action = DnsAction.ERROR,
+                    domain = domain,
+                    qtype = DnsCodec.qtypeName(question.qtype),
+                    latencyMs = 0L,
+                    uid = identity?.uid?.toLong(),
+                    packageName = identity?.packageName,
+                    appLabel = identity?.appLabel,
+                    matchedRuleId = null,
+                    detail = upstreamResponse?.let { "Resposta upstream inválida" }
+                        ?: "Upstream indisponível",
+                )
+            }
         }
+
+        queryCount.incrementAndGet()
+        val latencyMs = SystemClock.elapsedRealtime() - startedAt
+        refreshStatusAndNotification(latencyMs)
+        return message to result.copy(latencyMs = latencyMs)
+    }
+
+    private fun isValidUpstreamResponse(expectedId: Int, data: ByteArray): Boolean {
+        if (data.size < 12) return false
+        val flags = DnsCodec.readUShort(data, 2)
+        return DnsCodec.readUShort(data, 0) == expectedId &&
+            (flags and 0x8000) != 0 && // QR = resposta
+            (flags and 0x7800) == 0 // OPCODE = QUERY
+    }
+
+    private fun emitLog(result: DnsResult) {
+        val p = Preferences(this)
+        val loggable = result.action != DnsAction.ALLOWED || p.logAllowedQueries
+        if (!loggable) return
+
+        val id = ++logSequence
+        val timestampMs = System.currentTimeMillis()
+        val entity = DnsLogEntity(
+            id = 0L,
+            timestampMs = timestampMs,
+            domain = result.domain,
+            qtype = result.qtype,
+            action = result.action.name,
+            uid = result.uid,
+            packageName = result.packageName,
+            appLabel = result.appLabel,
+            matchedRuleId = result.matchedRuleId,
+            latencyMs = result.latencyMs,
+            detail = result.detail,
+        )
+        serviceScope.launch {
+            runCatching { ElookRepository.recordLog(entity) }
+        }
+        ElookBridge.emitLog(
+            DnsLogEntryDto(
+                id = id,
+                timestampMs = timestampMs,
+                domain = result.domain,
+                qtype = result.qtype,
+                action = result.action,
+                uid = result.uid,
+                packageName = result.packageName,
+                appLabel = result.appLabel,
+                matchedRuleId = result.matchedRuleId,
+                latencyMs = result.latencyMs,
+                detail = result.detail,
+            ),
+        )
+    }
+
+    private fun writePackets(output: FileOutputStream, packets: List<ByteArray>) {
+        for (packet in packets) writePacket(output, packet)
+    }
+
+    private fun writePacket(output: FileOutputStream, packet: ByteArray) {
+        synchronized(writeLock) { output.write(packet) }
+    }
+
+    private fun refreshStatusAndNotification(latencyMs: Long) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRefreshMs < 500L) return
+        lastRefreshMs = now
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(VpnConfig.NOTIFICATION_ID, buildNotification())
+        emitStatus(ProtectionState.ACTIVE)
     }
 
     private fun cleanup() {
         stopped = true
         isRunning = false
+        ElookRepository.removeRulesListener(rulesListener)
         tunThread?.interrupt()
         tunThread = null
         runCatching { tunFd?.close() }
         tunFd = null
+        tcpSessions.clear()
         upstream.close()
     }
 
     private fun emitStatus(state: ProtectionState, errorMessage: String? = null) {
+        val p = Preferences(this)
+        val label = when (p.upstreamType) {
+            br.com.elook.dns.UpstreamProtocol.DOH -> "DoH (${p.upstreamEndpoint})"
+            br.com.elook.dns.UpstreamProtocol.DOT -> "DoT (${p.upstreamEndpoint})"
+            br.com.elook.dns.UpstreamProtocol.UDP -> "UDP (${p.upstreamEndpoint})"
+        }
         ElookBridge.emitStatus(
             VpnStatus(
                 state = state,
-                upstreamLabel = "Cloudflare DoH (1.1.1.1)",
-                blockedToday = 0L,
-                queriesToday = 0L,
+                upstreamLabel = label,
+                blockedToday = blockedCount.get(),
+                queriesToday = queryCount.get(),
                 privateDnsWarning = PrivateDnsDetector.isStrictMode(this),
                 errorMessage = errorMessage,
             ),
@@ -251,6 +427,13 @@ class ElookVpnService : VpnService() {
     private data class DnsResult(
         val response: ByteArray,
         val action: DnsAction,
+        val domain: String,
+        val qtype: String,
+        val latencyMs: Long,
+        val uid: Long?,
+        val packageName: String?,
+        val appLabel: String?,
+        val matchedRuleId: Long?,
         val detail: String?,
     )
 
@@ -258,6 +441,19 @@ class ElookVpnService : VpnService() {
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        @Volatile
+        private var serviceInstance: ElookVpnService? = null
+
+        fun counters(): Pair<Long, Long> =
+            serviceInstance?.let { it.queryCount.get() to it.blockedCount.get() } ?: (0L to 0L)
+
+        /// Aplica alterações de configuração sem reiniciar a interface TUN.
+        fun applySettings(context: Context) {
+            val instance = serviceInstance ?: return
+            val p = Preferences(context)
+            instance.upstream.configure(p.upstreamType, p.upstreamEndpoint)
+        }
 
         fun start(context: Context) {
             if (VpnService.prepare(context) != null) {

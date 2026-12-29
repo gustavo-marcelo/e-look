@@ -44,12 +44,6 @@ class TunPacketTest {
             dns,
             response.copyOfRange(28, response.size),
         )
-        assertNotNull(TunPacket.verifyTransportChecksum(
-            dnsIp,
-            deviceIp,
-            TunPacket.PROTOCOL_UDP,
-            response.copyOfRange(20, response.size),
-        ))
         assertEquals(
             true,
             TunPacket.verifyTransportChecksum(
@@ -76,8 +70,8 @@ class TunPacketTest {
         assertEquals(dns.size, TunPacket.readUShort(response, 40))
         assertArrayEquals(dns, response.copyOfRange(42, response.size))
         assertEquals(
-            0,
-            TunPacket.transportChecksum(
+            true,
+            TunPacket.verifyTransportChecksum(
                 dnsIp,
                 deviceIp,
                 TunPacket.PROTOCOL_TCP,

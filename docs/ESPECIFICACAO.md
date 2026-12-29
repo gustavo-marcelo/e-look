@@ -29,7 +29,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
    - Rota **apenas** `10.0.0.53/32` → todo o tráfego comum continua saindo direto pela rede real; apenas consultas DNS entram na interface TUN.
 3. O sistema envia consultas DNS (UDP/53 e TCP/53) de todos os apps para `10.0.0.53`.
 4. O e-look lê o pacote da TUN, extrai o nome consultado (QNAME) e consulta o banco local de domínios bloqueados:
-   - **Bloqueado:** devolve resposta DNS `NXDOMAIN` (RCODE 3), com TTL baixo (ex.: 60 s), com `SOA` opcional, fazendo o domínio falhar como "site inexistente" e impedindo cache longo.
+   - **Bloqueado:** devolve resposta DNS `NXDOMAIN` (RCODE 3) com `SOA` de autoridade em TTL 0 (sem cache negativo) e flags QR/AA/RD/RA, fazendo o domínio falhar como "site inexistente" com efeito imediato ao alterar a lista.
    - **Permitido:** encaminha a consulta para o resolvedor upstream configurado (DoH/DoT ou UDP/53), usando `VpnService.protect()` no socket para que a consulta de saída não reentre no túnel, e devolve a resposta original ao app chamador.
 5. Cada consulta gera um registro no log local com: horário, domínio, tipo de registro, decisão (`BLOQUEADO`/`PERMITIDO`), UID e nome do app (quando identificável), e latência.
 
@@ -76,7 +76,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | RF-02 | Interceptar consultas DNS UDP/53 e TCP/53 recebidas na interface TUN. |
 | RF-03 | Normalizar o domínio consultado: minúsculas, remoção de ponto final, conversão IDNA/Punycode, suporte a domínios Unicode. |
 | RF-04 | Casar o domínio com a lista de bloqueio por correspondência exata ou por subdomínio (`*.exemplo.com`), com precedência bem definida: bloqueio explícito > exceção/allowlist > subdomínio. |
-| RF-05 | Responder `NXDOMAIN` (RCODE 3) para domínios bloqueados, com TTL baixo; manter o formato da resposta compatível com o cliente (mesmo ID, flags QR/AA/RD/RA, pergunta original). |
+| RF-05 | Responder `NXDOMAIN` (RCODE 3) para domínios bloqueados, com `SOA` em TTL 0 (sem cache negativo); manter o formato da resposta compatível com o cliente (mesmo ID, flags QR/AA/RD/RA, pergunta original). |
 | RF-06 | Encaminhar domínios permitidos ao upstream configurado, preservando ID, pergunta e tipo; tratar timeouts e falhas com `SERVFAIL` e registro no log. |
 | RF-07 | Aplicar alterações na lista (adicionar/remover/importar domínio) **sem reiniciar o VPN** e com efeito imediato nas próximas consultas. |
 | RF-08 | Manter funcionamento offline usando exclusivamente a lista embutida no APK. |

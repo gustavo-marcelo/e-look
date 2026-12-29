@@ -47,6 +47,36 @@ class DnsMessageTest {
     }
 
     @Test
+    fun `rejeita ponteiro apontando para o cabecalho`() {
+        val out = ByteArrayOutputStream()
+        writeUShort(out, 0xABCD)
+        writeUShort(out, 0x0100)
+        writeUShort(out, 1)
+        writeUShort(out, 0)
+        writeUShort(out, 0)
+        writeUShort(out, 0)
+        // Ponteiro para dentro do cabeçalho (offset 4 < 12): inválido.
+        writeUShort(out, 0xC004)
+        writeUShort(out, DnsCodec.TYPE_A)
+        writeUShort(out, DnsCodec.CLASS_IN)
+
+        assertNull(DnsCodec.parse(out.toByteArray()))
+    }
+
+    @Test
+    fun `ecoar pergunta preserva bytes exatos do QNAME e QTYPE`() {
+        val query = queryFor("a.exemplo.com", DnsCodec.TYPE_AAAA, id = 0xABCD)
+        val request = DnsCodec.parse(query)!!
+        val response = NxDomainBuilder.build(request)
+        val parsed = DnsCodec.parse(response)!!
+
+        assertEquals(0xABCD, parsed.id)
+        assertEquals("a.exemplo.com", parsed.question?.name)
+        assertEquals(DnsCodec.TYPE_AAAA, parsed.question?.qtype)
+        assertEquals(request.question?.raw?.toList(), parsed.question?.raw?.toList())
+    }
+
+    @Test
     fun `nomeia tipos de registro comuns`() {
         assertEquals("A", DnsCodec.qtypeName(1))
         assertEquals("AAAA", DnsCodec.qtypeName(28))
