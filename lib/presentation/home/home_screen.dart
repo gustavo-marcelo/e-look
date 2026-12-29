@@ -3,14 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/bridge/elook_api.g.dart';
+import '../../core/formatting.dart';
+import '../settings/settings_controller.dart';
 import 'vpn_controller.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    required this.onOpenLog,
+    required this.onOpenBlocked,
+  });
+
+  final VoidCallback onOpenLog;
+  final VoidCallback onOpenBlocked;
 
   Future<void> _toggleProtection(WidgetRef ref, BuildContext context) async {
     final status = ref.read(vpnStatusProvider).value;
-    final isActive = status?.state == ProtectionState.active;
+    final isActive =
+        status?.state == ProtectionState.active ||
+        status?.state == ProtectionState.starting;
 
     try {
       if (isActive) {
@@ -19,6 +30,7 @@ class HomeScreen extends ConsumerWidget {
         await VpnActions.start();
       }
       ref.invalidate(vpnStatusProvider);
+      ref.invalidate(logStatsProvider);
     } on ProtectionConsentRequired {
       if (!context.mounted) return;
       _showMessage(
@@ -29,6 +41,22 @@ class HomeScreen extends ConsumerWidget {
       if (!context.mounted) return;
       _showMessage(context, '$error');
     }
+  }
+
+  Future<void> _requestBatteryExemption(
+    WidgetRef ref,
+    BuildContext context,
+  ) async {
+    final granted = await ref
+        .read(settingsProvider.notifier)
+        .requestBatteryExemption();
+    if (!context.mounted) return;
+    _showMessage(
+      context,
+      granted
+          ? 'e-look isento da otimização de bateria.'
+          : 'Isenção não concedida. O Android pode encerrar a proteção em segundo plano.',
+    );
   }
 
   void _showMessage(BuildContext context, String message) {
@@ -42,8 +70,48 @@ class HomeScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final statusAsync = ref.watch(vpnStatusProvider);
     final status = statusAsync.value;
-    final isActive = status?.state == ProtectionState.active;
+    final state = status?.state ?? ProtectionState.off;
+    final isActive =
+        state == ProtectionState.active || state == ProtectionState.starting;
+    final logStats = ref.watch(logStatsProvider).value;
+    final domainSummary = ref.watch(domainSummaryProvider).value;
+    final settings = ref.watch(settingsProvider).value;
     final numberFormat = NumberFormat.decimalPattern('pt_BR');
+
+    // Atualiza os resumos quando o serviço muda estado ou contadores.
+    ref.listen<AsyncValue<VpnStatus>>(vpnStatusProvider, (previous, next) {
+      final before = previous?.value;
+      final now = next.value;
+      if (now == null) return;
+      if (before == null ||
+          now.state != before.state ||
+          now.queriesToday != before.queriesToday ||
+          now.blockedToday != before.blockedToday ||
+          now.upstreamLabel != before.upstreamLabel) {
+        ref.invalidate(logStatsProvider);
+        ref.invalidate(domainSummaryProvider);
+      }
+    });
+
+    final subtitle = switch (state) {
+      ProtectionState.off => 'Ative para bloquear domínios de propaganda.',
+      ProtectionState.starting => 'Preparando a interface VPN…',
+      ProtectionState.active => 'O DNS do dispositivo está sendo filtrado.',
+      ProtectionState.revoked =>
+        'Outra VPN ou o sistema desativou o filtro. Ative novamente para retomar.',
+      ProtectionState.error =>
+        status?.errorMessage ?? 'Falha ao iniciar a proteção.',
+    };
+
+    final shieldColor = switch (state) {
+      ProtectionState.active => theme.colorScheme.secondary,
+      ProtectionState.starting => theme.colorScheme.primary,
+      ProtectionState.error ||
+      ProtectionState.revoked => theme.colorScheme.error,
+      ProtectionState.off => theme.colorScheme.onSurfaceVariant,
+    };
+
+    final batteryExempt = settings?.batteryOptimizationExempt ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,9 +135,7 @@ class HomeScreen extends ConsumerWidget {
                       children: [
                         Icon(
                           isActive ? Icons.shield : Icons.shield_outlined,
-                          color: isActive
-                              ? theme.colorScheme.secondary
-                              : theme.colorScheme.onSurfaceVariant,
+                          color: shieldColor,
                           size: 36,
                         ),
                         const SizedBox(width: 14),
@@ -78,16 +144,12 @@ class HomeScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isActive
-                                    ? 'Proteção ativa'
-                                    : 'Proteção desativada',
+                                stateLabel(state),
                                 style: theme.textTheme.titleLarge,
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                isActive
-                                    ? 'O DNS do dispositivo está sendo filtrado.'
-                                    : 'Ative para bloquear domínios de propaganda.',
+                                subtitle,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -111,6 +173,66 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onOpenLog,
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: const Text('Log'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onOpenBlocked,
+                        icon: const Icon(Icons.block_outlined),
+                        label: const Text('Bloqueados'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (status?.privateDnsWarning == true) ...[
+              const SizedBox(height: 12),
+              _WarningCard(
+                icon: Icons.warning_amber_rounded,
+                text:
+                    'O "DNS Privado" do sistema está em modo estrito e pode ignorar o filtro. '
+                    'Em Configurações do Android › Rede › DNS privado, escolha Automático ou Desligado.',
+              ),
+            ],
+            if (state == ProtectionState.revoked) ...[
+              const SizedBox(height: 12),
+              _WarningCard(
+                icon: Icons.vpn_key_off_outlined,
+                text:
+                    'A VPN foi revogada pelo sistema. Ative a proteção novamente para retomar o filtro.',
+              ),
+            ],
+            if (state == ProtectionState.error &&
+                status?.errorMessage != null) ...[
+              const SizedBox(height: 12),
+              _WarningCard(
+                icon: Icons.error_outline,
+                text: status!.errorMessage!,
+              ),
+            ],
+            if (!batteryExempt && settings != null) ...[
+              const SizedBox(height: 12),
+              _WarningCard(
+                icon: Icons.battery_alert_outlined,
+                text:
+                    'Otimização de bateria ativa: o Android pode encerrar a proteção em segundo plano.',
+                actionLabel: 'Isentar',
+                onAction: () => _requestBatteryExemption(ref, context),
+              ),
+            ],
             const SizedBox(height: 16),
             Card(
               child: Padding(
@@ -122,12 +244,23 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     _StatRow(
                       label: 'Consultas',
-                      value: numberFormat.format(status?.queriesToday ?? 0),
+                      value: numberFormat.format(
+                        logStats?.queriesToday ?? status?.queriesToday ?? 0,
+                      ),
                     ),
                     const Divider(height: 20),
                     _StatRow(
                       label: 'Bloqueios',
-                      value: numberFormat.format(status?.blockedToday ?? 0),
+                      value: numberFormat.format(
+                        logStats?.blockedToday ?? status?.blockedToday ?? 0,
+                      ),
+                    ),
+                    const Divider(height: 20),
+                    _StatRow(
+                      label: 'Domínios bloqueados',
+                      value: domainSummary == null
+                          ? '—'
+                          : numberFormat.format(domainSummary.blockedCount),
                     ),
                     const Divider(height: 20),
                     _StatRow(
@@ -174,6 +307,61 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+class _WarningCard extends StatelessWidget {
+  const _WarningCard({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.error.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.error.withValues(alpha: 0.4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: theme.colorScheme.error),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(text, style: theme.textTheme.bodyMedium),
+                  if (actionLabel != null && onAction != null) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: onAction,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 32),
+                      ),
+                      child: Text(actionLabel!),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _StatRow extends StatelessWidget {
   const _StatRow({required this.label, required this.value});
 
@@ -187,7 +375,13 @@ class _StatRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: theme.textTheme.bodyMedium),
-        Text(value, style: theme.textTheme.titleSmall),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
       ],
     );
   }

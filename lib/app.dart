@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_theme.dart';
 import 'presentation/home/home_screen.dart';
+import 'presentation/log/log_blocos_screen.dart';
+import 'presentation/settings/settings_screen.dart';
 
 class ElookApp extends StatefulWidget {
   const ElookApp({super.key});
@@ -11,10 +13,29 @@ class ElookApp extends StatefulWidget {
   State<ElookApp> createState() => _ElookAppState();
 }
 
-class _ElookAppState extends State<ElookApp> {
+class _ElookAppState extends State<ElookApp>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  late final TabController _logTabController;
 
-  static const _titles = ['e-look', 'Log e bloqueios', 'Configurações'];
+  @override
+  void initState() {
+    super.initState();
+    _logTabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _logTabController.dispose();
+    super.dispose();
+  }
+
+  void _openLogTab(int tabIndex) {
+    setState(() {
+      _selectedIndex = 1;
+      _logTabController.index = tabIndex;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,21 +53,15 @@ class _ElookAppState extends State<ElookApp> {
       ],
       supportedLocales: const [Locale('pt', 'BR')],
       home: Scaffold(
-        appBar: _selectedIndex == 0
-            ? null
-            : AppBar(title: Text(_titles[_selectedIndex])),
         body: IndexedStack(
           index: _selectedIndex,
-          children: const [
-            HomeScreen(),
-            _PlaceholderScreen(
-              icon: Icons.list_alt,
-              message: 'Log de requisições e sites bloqueados na Fase 3.',
+          children: [
+            HomeScreen(
+              onOpenLog: () => _openLogTab(0),
+              onOpenBlocked: () => _openLogTab(1),
             ),
-            _PlaceholderScreen(
-              icon: Icons.settings_outlined,
-              message: 'Configurações de upstream e privacidade na Fase 3.',
-            ),
+            LogBlocosScreen(tabController: _logTabController),
+            const SettingsScreen(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -68,37 +83,6 @@ class _ElookAppState extends State<ElookApp> {
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings),
               label: 'Ajustes',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({required this.icon, required this.message});
-
-  final IconData icon;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
             ),
           ],
         ),

@@ -1,8 +1,12 @@
 package br.com.elook.bridge
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import br.com.elook.AppSettingsDto
@@ -27,10 +31,13 @@ import br.com.elook.data.Preferences
 import br.com.elook.dns.UpstreamProtocol
 import br.com.elook.vpn.ElookVpnService
 import io.flutter.plugin.common.BinaryMessenger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.coroutines.resume
 
@@ -43,8 +50,11 @@ object ElookBridge : ElookHostApi {
     private val logFlow = MutableSharedFlow<DnsLogEntryDto>(extraBufferCapacity = 256)
 
     private var activityLauncher: ((Int, Intent) -> Unit)? = null
+    private var permissionLauncher: ((Int, Array<String>) -> Unit)? = null
     private var pendingRequestCode: Int? = null
     private var pendingContinuation: kotlinx.coroutines.CancellableContinuation<Boolean>? = null
+    private var pendingFileContinuation: kotlinx.coroutines.CancellableContinuation<String?>? = null
+    private var pendingPermissionContinuation: kotlinx.coroutines.CancellableContinuation<Boolean>? = null
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -59,11 +69,56 @@ object ElookBridge : ElookHostApi {
         activityLauncher = launcher
     }
 
-    fun onActivityResult(requestCode: Int, resultCode: Int) {
+    fun registerPermissionLauncher(launcher: (Int, Array<String>) -> Unit) {
+        permissionLauncher = launcher
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_PICK_HOSTS) {
+            val continuation = pendingFileContinuation
+            pendingFileContinuation = null
+            if (continuation == null) return
+            if (resultCode != android.app.Activity.RESULT_OK) {
+                continuation.resume(null) {}
+                return
+            }
+            val uri = data?.data
+            if (uri == null) {
+                continuation.resume(null) {}
+                return
+            }
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                val content = runCatching { readUriText(uri) }.getOrNull()
+                continuation.resume(content) {}
+            }
+            return
+        }
         if (pendingRequestCode != requestCode) return
         pendingContinuation?.resume(resultCode == android.app.Activity.RESULT_OK) {}
         pendingContinuation = null
         pendingRequestCode = null
+    }
+
+    fun onRequestPermissionsResult(requestCode: Int, granted: Boolean) {
+        if (requestCode != REQUEST_NOTIFICATION_PERMISSION) return
+        pendingPermissionContinuation?.resume(granted) {}
+        pendingPermissionContinuation = null
+    }
+
+    private fun readUriText(uri: Uri): String {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw java.io.IOException("Não foi possível abrir o arquivo")
+        input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            while (out.size() < MAX_HOSTS_FILE_BYTES) {
+                val remaining = MAX_HOSTS_FILE_BYTES - out.size()
+                val read = stream.read(buffer, 0, minOf(buffer.size, remaining))
+                if (read <= 0) break
+                out.write(buffer, 0, read)
+            }
+            return out.toByteArray().toString(Charsets.UTF_8)
+        }
     }
 
     fun emitStatus(status: VpnStatus) {
@@ -169,6 +224,36 @@ object ElookBridge : ElookHostApi {
     override suspend fun importHosts(content: String): Long =
         ElookRepository.importHosts(content).toLong()
 
+    override suspend fun pickHostsFile(): String? {
+        val launcher = activityLauncher
+            ?: throw FlutterError("NO_ACTIVITY", "Activity principal não está disponível.", null)
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/*", "application/octet-stream"))
+        }
+        return suspendCancellableCoroutine { continuation ->
+            pendingFileContinuation = continuation
+            continuation.invokeOnCancellation { pendingFileContinuation = null }
+            launcher(REQUEST_PICK_HOSTS, intent)
+        }
+    }
+
+    override suspend fun requestNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        if (appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return true
+        }
+        val launcher = permissionLauncher ?: return false
+        return suspendCancellableCoroutine { continuation ->
+            pendingPermissionContinuation = continuation
+            continuation.invokeOnCancellation { pendingPermissionContinuation = null }
+            launcher(REQUEST_NOTIFICATION_PERMISSION, arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        }
+    }
+
     override suspend fun getSettings(): AppSettingsDto =
         prefs().toDto().copy(batteryOptimizationExempt = isBatteryOptimizationExempt())
 
@@ -231,4 +316,7 @@ object ElookBridge : ElookHostApi {
 
     private const val REQUEST_VPN_PREPARE = 6101
     private const val REQUEST_BATTERY_EXEMPTION = 6102
+    private const val REQUEST_PICK_HOSTS = 6103
+    private const val REQUEST_NOTIFICATION_PERMISSION = 6104
+    private const val MAX_HOSTS_FILE_BYTES = 8 * 1024 * 1024
 }

@@ -21,6 +21,32 @@ final vpnStatusProvider = StreamProvider<VpnStatus>((ref) async* {
   yield* ElookBridge.status;
 });
 
+/// Estatísticas persistidas do log (hoje e total).
+final logStatsProvider = FutureProvider<LogStats>((ref) async {
+  try {
+    return await ElookBridge.api.getLogStats();
+  } on Object {
+    return LogStats(queriesToday: 0, blockedToday: 0, totalEntries: 0);
+  }
+});
+
+/// Resumo da lista de domínios (total e por origem), sem carregar as regras.
+final domainSummaryProvider = FutureProvider<DomainPage>((ref) async {
+  try {
+    return await ElookBridge.api.getDomains(DomainQuery(limit: 1));
+  } on Object {
+    return DomainPage(
+      items: const [],
+      total: 0,
+      blockedCount: 0,
+      allowedCount: 0,
+      builtinCount: 0,
+      userCount: 0,
+      importedCount: 0,
+    );
+  }
+});
+
 class ProtectionConsentRequired implements Exception {
   const ProtectionConsentRequired();
 
@@ -33,6 +59,11 @@ abstract final class VpnActions {
   static Future<void> start() async {
     final granted = await ElookBridge.api.prepareProtection();
     if (!granted) throw const ProtectionConsentRequired();
+    try {
+      await ElookBridge.api.requestNotificationPermission();
+    } on Object {
+      // Notificação negada não impede o funcionamento da VPN.
+    }
     await ElookBridge.api.startProtection();
   }
 

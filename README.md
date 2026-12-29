@@ -12,7 +12,7 @@ Aplicativo Flutter **somente Android** (API 31 / Android 12 ou superior) que fil
 - [x] **Fase 0** — Fundação: projeto Flutter/Android, `minSdk 31`, manifesto VPN, contrato Pigeon gerado, tema pt-BR, CI e testes base.
 - [x] **Fase 1** — Motor VPN/DNS (`VpnService` DNS-only, UDP/TCP 53, `NXDOMAIN` TTL 0, upstream DoH/DoT/UDP protegido).
 - [x] **Fase 2** — Room, lista embutida StevenBlack (~85,5 mil domínios), log persistente com retenção, preferências e atribuição de UID/app por `/proc/net` (36 testes JVM). *Validação em dispositivo físico pendente.*
-- [ ] **Fase 3** — UI completa (Home, Log/Bloqueados, Configurações).
+- [x] **Fase 3** — UI completa (Home com atalhos e avisos, Log em tempo real com filtros/detalhe, Sites bloqueados com busca/paginação/edição/importação SAF, Configurações com presets de upstream, privacidade, retenção, boot, bateria e diagnóstico; 19 testes Dart/widget + 36 JVM). *Validação em dispositivo físico pendente.*
 - [ ] **Fase 4** — Robustez, testes em dispositivos e build de release.
 - [ ] **Fase 5 (v2)** — Sincronização com API de domínios.
 

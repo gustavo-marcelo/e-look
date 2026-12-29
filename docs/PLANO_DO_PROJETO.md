@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 (acompanha `docs/ESPECIFICACAO.md`)
 **Data:** 2026-12-29
-**Status:** Em implementação (Fases 0–2 implementadas e validadas em testes locais; validação em dispositivo físico pendente; Fase 3 a seguir)
+**Status:** Em implementação (Fases 0–3 implementadas e validadas em testes locais; validação em dispositivo físico pendente; Fase 4 a seguir)
 
 ---
 
@@ -132,7 +132,7 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ### Fase 2 — Persistência, lista e atribuição de app (≈ 1 semana) — *implementada*
 
-> **Implementação:** Room 2.8.5 (`ElookDatabase`, `DomainRuleDao`, `DnsLogDao`), `ElookRepository`, `Preferences` (SharedPreferences), `BlocklistImporter` + `assets/blocklist/hosts-stevenblack.txt` (85.523 domínios, seed transacional versionado), `UidResolver` (`/proc/net/{udp,tcp,udp6,tcp6}` → UID → `PackageManager`, cache 2 s, fallback "App não identificado"), log assíncrono no `VpnService` com flag de privacidade e limpeza por retenção (7 dias / 5.000), ponte Pigeon completa, `BootReceiver` condicionado a `autoStartOnBoot` (desligado por padrão). Falta a importação por arquivo via SAF na UI (Fase 3) e a validação em dispositivo físico.
+> **Implementação:** Room 2.8.5 (`ElookDatabase`, `DomainRuleDao`, `DnsLogDao`), `ElookRepository`, `Preferences` (SharedPreferences), `BlocklistImporter` + `assets/blocklist/hosts-stevenblack.txt` (85.523 domínios, seed transacional versionado), `UidResolver` (`/proc/net/{udp,tcp,udp6,tcp6}` → UID → `PackageManager`, cache 2 s, fallback "App não identificado"), log assíncrono no `VpnService` com flag de privacidade e limpeza por retenção (7 dias / 5.000), ponte Pigeon completa, `BootReceiver` condicionado a `autoStartOnBoot` (desligado por padrão). Importação por arquivo via SAF (`pickHostsFile`) concluída na Fase 3; falta a validação em dispositivo físico.
 
 **Tarefas**
 - Room: entidades `DomainRule`, `DnsLogEntry`, DAOs com índices e paginação (`PagingSource` ou consulta com limite), migrações versionadas, limpeza automática por retenção.
@@ -145,7 +145,9 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ---
 
-### Fase 3 — Interface do usuário (≈ 1 semana)
+### Fase 3 — Interface do usuário (≈ 1 semana) — *implementada*
+
+> **Implementação:** `HomeScreen` (estado da proteção, botão grande, atalhos para Log/Bloqueados, resumo com contadores persistidos e total de domínios, avisos de DNS Privado estrito, VPN revogada, erro e otimização de bateria com ação de isenção), `LogBlocosScreen` com abas: *Log de requisições* (tempo real via stream, filtros Todos/Bloqueados/Permitidos, busca com debounce, filtro por app, pausar/retomar, limpar com confirmação, detalhe em bottom sheet com permitir/bloquear domínio, filtrar por app e copiar) e *Sites bloqueados* (contadores por origem/status, busca, filtros de status e origem, paginação "Carregar mais", switch por regra, adicionar domínio com correspondência/exceção, remover regra do usuário/importada, importar hosts via SAF nativo `pickHostsFile`). `SettingsScreen` (upstream DoH/DoT/UDP com presets e endpoint customizado, log de permitidos, retenção/máximo, auto-start no boot, isenção de bateria, diagnóstico de resolução bloqueado/permitido, seção v2/API e sobre). Permissão `POST_NOTIFICATIONS` solicitada ao ativar a proteção (Android 13+). Testes: 19 Dart/widget com `FakeElookApi` em memória + 36 JVM. *Validação em dispositivo físico pendente.*
 
 **Tarefas**
 - **Home:** status (Protegido / Desligado / Aguardando consentimento / Erro), botão grande "Ativar proteção" / "Parar proteção", cartões de resumo (consultas hoje, bloqueios hoje, upstream ativo), avisos (DNS privado, VPN revogada, otimização de bateria), explicação simples de privacidade.

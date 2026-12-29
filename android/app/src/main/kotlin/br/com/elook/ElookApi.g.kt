@@ -1134,6 +1134,13 @@ interface ElookHostApi {
   suspend fun setDomainEnabled(id: Long, enabled: Boolean)
   /** Importa domínios em formato `hosts`; retorna a quantidade importada. */
   suspend fun importHosts(content: String): Long
+  /**
+   * Abre o seletor de arquivos do Android (SAF) e devolve o conteúdo textual
+   * do arquivo escolhido, ou `null` se o usuário cancelar.
+   */
+  suspend fun pickHostsFile(): String?
+  /** Solicita permissão de notificação (Android 13+) para a notificação persistente. */
+  suspend fun requestNotificationPermission(): Boolean
   /** Preferências do aplicativo. */
   suspend fun getSettings(): AppSettingsDto
   /** Atualiza preferências do aplicativo. */
@@ -1374,6 +1381,40 @@ interface ElookHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.importHosts(contentArg))
+              } catch (exception: Throwable) {
+                ElookApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.e_look.ElookHostApi.pickHostsFile$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickHostsFile())
+              } catch (exception: Throwable) {
+                ElookApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.e_look.ElookHostApi.requestNotificationPermission$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.requestNotificationPermission())
               } catch (exception: Throwable) {
                 ElookApiPigeonUtils.wrapError(exception)
               }

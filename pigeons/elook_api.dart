@@ -245,6 +245,15 @@ abstract class ElookHostApi {
   @async
   int importHosts(String content);
 
+  /// Abre o seletor de arquivos do Android (SAF) e devolve o conteúdo textual
+  /// do arquivo escolhido, ou `null` se o usuário cancelar.
+  @async
+  String? pickHostsFile();
+
+  /// Solicita permissão de notificação (Android 13+) para a notificação persistente.
+  @async
+  bool requestNotificationPermission();
+
   /// Preferências do aplicativo.
   @async
   AppSettingsDto getSettings();
