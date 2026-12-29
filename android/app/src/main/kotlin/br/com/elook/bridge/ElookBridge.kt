@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import br.com.elook.AppSettingsDto
 import br.com.elook.DnsAction
 import br.com.elook.DnsLogEntryDto
@@ -191,7 +192,27 @@ object ElookBridge : ElookHostApi {
                 ),
             )
         }
-        ElookVpnService.stop(appContext)
+        try {
+            ElookVpnService.stop(appContext)
+        } catch (error: Throwable) {
+            Log.w("ElookBridge", "Falha ao parar proteção: ${error.javaClass.simpleName}: ${error.message}")
+            val counters = ElookVpnService.counters()
+            emitStatus(
+                VpnStatus(
+                    state = if (ElookVpnService.isRunning) {
+                        ProtectionState.ERROR
+                    } else {
+                        ProtectionState.OFF
+                    },
+                    upstreamLabel = upstreamLabel(),
+                    blockedToday = counters.second,
+                    queriesToday = counters.first,
+                    privateDnsWarning = PrivateDnsDetector.isStrictMode(appContext),
+                    errorMessage = "Falha ao parar: ${error.message ?: error.javaClass.simpleName}",
+                ),
+            )
+            throw error
+        }
     }
 
     override suspend fun getLogs(filter: LogFilter): List<DnsLogEntryDto> {

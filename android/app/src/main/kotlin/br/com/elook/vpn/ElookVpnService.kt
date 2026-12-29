@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import br.com.elook.DnsAction
 import br.com.elook.DnsLogEntryDto
 import br.com.elook.FlutterError
@@ -166,10 +167,18 @@ class ElookVpnService : VpnService() {
         lastError = null
         revoked = false
         stoppedExplicitly = true
-        cleanup()
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        emitStatus(ProtectionState.OFF)
-        stopSelf()
+        // Libera a UI e remove a notificação primeiro; o fechamento dos
+        // recursos ocorre em seguida, sem possibilidade de travar o botão.
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }.onFailure {
+            Log.w(TAG, "Falha ao remover notificação: ${it.javaClass.simpleName}: ${it.message}")
+        }
+        runCatching { emitStatus(ProtectionState.OFF) }.onFailure {
+            Log.w(TAG, "Falha ao emitir OFF: ${it.javaClass.simpleName}: ${it.message}")
+        }
+        runCatching { cleanup() }.onFailure {
+            Log.w(TAG, "Falha no cleanup ao parar: ${it.javaClass.simpleName}: ${it.message}")
+        }
+        runCatching { stopSelf() }
     }
 
     override fun onDestroy() {
@@ -453,13 +462,17 @@ class ElookVpnService : VpnService() {
         stopped = true
         isRunning = false
         runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
-        ElookRepository.removeRulesListener(rulesListener)
-        tunThread?.interrupt()
+        runCatching { ElookRepository.removeRulesListener(rulesListener) }
+        runCatching { tunThread?.interrupt() }
         tunThread = null
         runCatching { tunFd?.close() }
         tunFd = null
-        tcpSessions.clear()
-        upstream.close()
+        runCatching { tcpSessions.clear() }.onFailure {
+            Log.w(TAG, "Falha ao limpar sessões TCP: ${it.javaClass.simpleName}: ${it.message}")
+        }
+        runCatching { upstream.close() }.onFailure {
+            Log.w(TAG, "Falha ao fechar upstream: ${it.javaClass.simpleName}: ${it.message}")
+        }
     }
 
     private fun emitStatus(state: ProtectionState, errorMessage: String? = null) {
@@ -495,6 +508,8 @@ class ElookVpnService : VpnService() {
     )
 
     companion object {
+        private const val TAG = "ElookVpn"
+
         @Volatile
         var isRunning: Boolean = false
             private set
