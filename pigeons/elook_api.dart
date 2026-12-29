@@ -1,0 +1,223 @@
+// Copyright (c) 2026 e-look.
+// Contrato tipado entre a UI Flutter e o módulo nativo Android.
+// Regenerar com: dart run pigeon --input pigeons/elook_api.dart
+
+import 'package:pigeon/pigeon.dart';
+
+@ConfigurePigeon(
+  PigeonOptions(
+    dartOut: 'lib/core/bridge/elook_api.g.dart',
+    dartOptions: DartOptions(),
+    kotlinOut: 'android/app/src/main/kotlin/br/com/elook/ElookApi.g.kt',
+    kotlinOptions: KotlinOptions(package: 'br.com.elook'),
+    dartPackageName: 'e_look',
+  ),
+)
+/// Estado atual da proteção VPN/DNS.
+enum ProtectionState { off, starting, active, revoked, error }
+
+/// Decisão tomada para uma consulta DNS.
+enum DnsAction { blocked, allowed, error }
+
+/// Tipo de casamento de uma regra de domínio.
+enum DomainMatchType { exact, subdomain, wildcard }
+
+/// Origem de uma regra de domínio.
+enum DomainSource { builtin, api, user, imported }
+
+/// Protocolo usado para encaminhar consultas permitidas.
+enum UpstreamType { doh, dot, udp }
+
+class VpnStatus {
+  VpnStatus({
+    required this.state,
+    required this.upstreamLabel,
+    required this.blockedToday,
+    required this.queriesToday,
+    required this.privateDnsWarning,
+    this.errorMessage,
+  });
+
+  ProtectionState state;
+  String upstreamLabel;
+  int blockedToday;
+  int queriesToday;
+  bool privateDnsWarning;
+  String? errorMessage;
+}
+
+class DnsLogEntryDto {
+  DnsLogEntryDto({
+    required this.id,
+    required this.timestampMs,
+    required this.domain,
+    required this.qtype,
+    required this.action,
+    required this.latencyMs,
+    this.uid,
+    this.packageName,
+    this.appLabel,
+    this.matchedRuleId,
+    this.detail,
+  });
+
+  int id;
+  int timestampMs;
+  String domain;
+  String qtype;
+  DnsAction action;
+  int? uid;
+  String? packageName;
+  String? appLabel;
+  int? matchedRuleId;
+  int latencyMs;
+  String? detail;
+}
+
+class LogFilter {
+  LogFilter({required this.limit, this.action, this.query, this.packageName});
+
+  int limit;
+  DnsAction? action;
+  String? query;
+  String? packageName;
+}
+
+class LogStats {
+  LogStats({
+    required this.queriesToday,
+    required this.blockedToday,
+    required this.totalEntries,
+  });
+
+  int queriesToday;
+  int blockedToday;
+  int totalEntries;
+}
+
+class DomainRuleDto {
+  DomainRuleDto({
+    required this.id,
+    required this.domain,
+    required this.matchType,
+    required this.category,
+    required this.source,
+    required this.isAllowed,
+    required this.enabled,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+  });
+
+  int id;
+  String domain;
+  DomainMatchType matchType;
+  String category;
+  DomainSource source;
+  bool isAllowed;
+  bool enabled;
+  int createdAtMs;
+  int updatedAtMs;
+}
+
+class AppSettingsDto {
+  AppSettingsDto({
+    required this.upstreamType,
+    required this.upstreamEndpoint,
+    required this.logAllowedQueries,
+    required this.logRetentionDays,
+    required this.maxLogEntries,
+    required this.autoStartOnBoot,
+    required this.batteryOptimizationExempt,
+    required this.apiSyncEnabled,
+    this.apiEndpoint,
+  });
+
+  UpstreamType upstreamType;
+  String upstreamEndpoint;
+  bool logAllowedQueries;
+  int logRetentionDays;
+  int maxLogEntries;
+  bool autoStartOnBoot;
+  bool batteryOptimizationExempt;
+  bool apiSyncEnabled;
+  String? apiEndpoint;
+}
+
+@HostApi()
+abstract class ElookHostApi {
+  /// Consulta o estado do serviço VPN e contadores do dia.
+  @async
+  VpnStatus getStatus();
+
+  /// Abre o diálogo de consentimento do Android (`VpnService.prepare()`).
+  /// Retorna `true` se o usuário concedeu permissão.
+  @async
+  bool prepareProtection();
+
+  /// Inicia o `VpnService` em modo DNS-only.
+  @async
+  void startProtection();
+
+  /// Encerra a proteção e restaura o DNS anterior do sistema.
+  @async
+  void stopProtection();
+
+  /// Retorna as consultas DNS registradas, mais recentes primeiro.
+  @async
+  List<DnsLogEntryDto> getLogs(LogFilter filter);
+
+  /// Contadores para o painel inicial.
+  @async
+  LogStats getLogStats();
+
+  /// Apaga todos os registros de log.
+  @async
+  void clearLogs();
+
+  /// Lista de regras de domínio (bloqueios e exceções).
+  @async
+  List<DomainRuleDto> getDomains();
+
+  /// Adiciona uma regra de domínio criada pelo usuário.
+  @async
+  void addDomain(
+    String domain,
+    DomainMatchType matchType,
+    String category,
+    bool isAllowed,
+  );
+
+  /// Remove uma regra criada pelo usuário ou importada.
+  @async
+  void removeDomain(int id);
+
+  /// Ativa ou desativa uma regra sem reiniciar a VPN.
+  @async
+  void setDomainEnabled(int id, bool enabled);
+
+  /// Importa domínios em formato `hosts`; retorna a quantidade importada.
+  @async
+  int importHosts(String content);
+
+  /// Preferências do aplicativo.
+  @async
+  AppSettingsDto getSettings();
+
+  /// Atualiza preferências do aplicativo.
+  @async
+  void setSettings(AppSettingsDto settings);
+
+  /// Solicita ao sistema isenção da otimização de bateria.
+  @async
+  bool requestBatteryOptimizationExemption();
+
+  /// Informa se o app está isento da otimização de bateria.
+  @async
+  bool isBatteryOptimizationExempt();
+
+  /// Emite mudanças de estado da proteção.
+  Stream<VpnStatus> watchStatus();
+
+  /// Emite novos registros de consulta DNS.
+  Stream<DnsLogEntryDto> watchLogs();
+}
