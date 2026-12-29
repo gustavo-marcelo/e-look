@@ -95,8 +95,11 @@ object ElookRepository {
         notifyRulesChanged()
     }
 
-    suspend fun loadEnabledRules(): List<FilterRule> = withContext(Dispatchers.IO) {
-        db().domainRules().getEnabledRules().map { it.toFilterRule() }
+    suspend fun loadEnabledRules(): List<FilterRule> {
+        ensureBuiltinSeeded()
+        return withContext(Dispatchers.IO) {
+            db().domainRules().getEnabledRules().map { it.toFilterRule() }
+        }
     }
 
     suspend fun addDomain(
@@ -105,6 +108,7 @@ object ElookRepository {
         category: String,
         isAllowed: Boolean,
     ) {
+        ensureBuiltinSeeded()
         val domain = DnsFilterEngine.normalizeDomain(rawDomain)
         require(domain.isNotEmpty()) { "Domínio inválido: $rawDomain" }
         val now = System.currentTimeMillis()
@@ -155,6 +159,7 @@ object ElookRepository {
 
     /// Importa uma lista `hosts` (ou domínio por linha); retorna o número de regras inseridas.
     suspend fun importHosts(content: String): Int {
+        ensureBuiltinSeeded()
         val fromHosts = content.lineSequence()
             .map { it.substringBefore('#').trim() }
             .firstOrNull { it.isNotEmpty() }
@@ -228,8 +233,10 @@ object ElookRepository {
         db().dnsLog().deleteAll()
     }
 
-    suspend fun queryDomainPage(query: DomainQuery): DomainPage = withContext(Dispatchers.IO) {
-        val dao = db().domainRules()
+    suspend fun queryDomainPage(query: DomainQuery): DomainPage {
+        ensureBuiltinSeeded()
+        return withContext(Dispatchers.IO) {
+            val dao = db().domainRules()
         val search = query.query?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val source = query.source?.name
         val isAllowed = query.isAllowed
@@ -242,15 +249,16 @@ object ElookRepository {
             isAllowed = isAllowed,
             onlyEnabled = onlyEnabled,
         )
-        DomainPage(
-            items = items.map { it.toDto() },
-            total = dao.countPage(search, source, isAllowed, onlyEnabled).toLong(),
-            blockedCount = dao.countBlocked().toLong(),
-            allowedCount = dao.countAllowed().toLong(),
-            builtinCount = dao.countBySource(SOURCE_BUILTIN).toLong(),
-            userCount = dao.countBySource(SOURCE_USER).toLong(),
-            importedCount = dao.countBySource(SOURCE_IMPORTED).toLong(),
-        )
+            DomainPage(
+                items = items.map { it.toDto() },
+                total = dao.countPage(search, source, isAllowed, onlyEnabled).toLong(),
+                blockedCount = dao.countBlocked().toLong(),
+                allowedCount = dao.countAllowed().toLong(),
+                builtinCount = dao.countBySource(SOURCE_BUILTIN).toLong(),
+                userCount = dao.countBySource(SOURCE_USER).toLong(),
+                importedCount = dao.countBySource(SOURCE_IMPORTED).toLong(),
+            )
+        }
     }
 
     private fun DomainRuleEntity.toDto(): DomainRuleDto = DomainRuleDto(

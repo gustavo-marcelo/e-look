@@ -10,7 +10,7 @@
 
     <application
         android:label="e-look"
-        android:name="${applicationName}"
+        android:name=".ElookApplication"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:usesCleartextTraffic="false">

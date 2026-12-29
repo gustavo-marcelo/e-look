@@ -57,6 +57,7 @@ object ElookBridge : ElookHostApi {
     private var pendingPermissionContinuation: kotlinx.coroutines.CancellableContinuation<Boolean>? = null
 
     fun attach(context: Context) {
+        if (::appContext.isInitialized) return
         appContext = context.applicationContext
         ElookRepository.attach(appContext)
     }

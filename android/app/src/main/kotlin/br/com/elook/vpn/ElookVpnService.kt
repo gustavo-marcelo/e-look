@@ -287,9 +287,11 @@ class ElookVpnService : VpnService() {
                 detail = decision.rule?.domain,
             )
         } else {
+            var upstreamError: String? = null
             val upstreamResponse = try {
                 upstream.resolve(dnsQuery)
             } catch (error: Exception) {
+                upstreamError = error.message ?: error.javaClass.simpleName
                 null
             }
             if (upstreamResponse != null && isValidUpstreamResponse(message.id, upstreamResponse)) {
@@ -316,8 +318,11 @@ class ElookVpnService : VpnService() {
                     packageName = identity?.packageName,
                     appLabel = identity?.appLabel,
                     matchedRuleId = null,
-                    detail = upstreamResponse?.let { "Resposta upstream inválida" }
-                        ?: "Upstream indisponível",
+                    detail = when {
+                        upstreamResponse != null -> "Resposta upstream inválida"
+                        upstreamError != null -> "Upstream indisponível: $upstreamError"
+                        else -> "Upstream indisponível"
+                    },
                 )
             }
         }

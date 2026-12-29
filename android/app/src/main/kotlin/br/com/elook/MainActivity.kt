@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ElookBridge.attach(applicationContext)
         ElookBridge.register(flutterEngine.dartExecutor.binaryMessenger)
         ElookBridge.registerActivityLauncher { requestCode, intent ->
             @Suppress("DEPRECATION")

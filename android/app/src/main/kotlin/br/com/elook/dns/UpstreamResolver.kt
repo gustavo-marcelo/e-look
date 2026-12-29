@@ -110,8 +110,14 @@ class UpstreamResolver(
     private fun resolveDot(query: ByteArray): ByteArray {
         val (host, port) = parseHostPort(endpoint, 853)
         val address = resolveAddress(host)
-        val socket = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket() as SSLSocket
-        if (!vpn.protect(socket)) throw IOException("Falha ao proteger socket DoT")
+        val plain = Socket()
+        plain.bind(InetSocketAddress(0))
+        if (!vpn.protect(plain)) {
+            plain.close()
+            throw IOException("Falha ao proteger socket DoT")
+        }
+        val sslFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val socket = sslFactory.createSocket(plain, host, port, true) as SSLSocket
 
         socket.soTimeout = timeoutMs
         val params = SSLParameters()
@@ -281,70 +287,101 @@ class UpstreamResolver(
         ((data[offset].toInt() and 0xFF) shl 8) or (data[offset + 1].toInt() and 0xFF)
 
     /// SocketFactory que protege sockets planos criados pelo OkHttp.
+    ///
+    /// `VpnService.protect(Socket)` exige um descritor já alocado; por isso o
+    /// socket é associado a um endereço local (porta efêmera) antes de ser
+    /// protegido e só então conectado.
     private class ProtectedSocketFactory(private val vpn: VpnService) : SocketFactory() {
         private val delegate = SocketFactory.getDefault()
 
-        private fun protect(socket: Socket): Socket {
-            if (!vpn.protect(socket)) throw IOException("Falha ao proteger socket do upstream")
+        private fun newProtectedSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket {
+            val socket = delegate.createSocket()
+            try {
+                socket.bind(InetSocketAddress(localAddress ?: InetAddress.getByAddress(ByteArray(4)), localPort))
+                if (!vpn.protect(socket)) {
+                    throw IOException("Falha ao proteger socket do upstream")
+                }
+            } catch (error: IOException) {
+                runCatching { socket.close() }
+                throw error
+            }
             return socket
         }
 
-        override fun createSocket(): Socket = protect(delegate.createSocket())
+        override fun createSocket(): Socket = newProtectedSocket()
 
         override fun createSocket(host: String, port: Int): Socket =
-            protect(delegate.createSocket(host, port))
+            newProtectedSocket().apply { connect(InetSocketAddress(host, port)) }
 
         override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
-            protect(delegate.createSocket(host, port, localHost, localPort))
+            newProtectedSocket(localHost, localPort).apply { connect(InetSocketAddress(host, port)) }
 
         override fun createSocket(address: InetAddress, port: Int): Socket =
-            protect(delegate.createSocket(address, port))
+            newProtectedSocket().apply { connect(InetSocketAddress(address, port)) }
 
         override fun createSocket(
             address: InetAddress,
             port: Int,
             localAddress: InetAddress,
             localPort: Int,
-        ): Socket = protect(delegate.createSocket(address, port, localAddress, localPort))
+        ): Socket = newProtectedSocket(localAddress, localPort).apply {
+            connect(InetSocketAddress(address, port))
+        }
     }
 
     /// SSLSocketFactory que protege sockets TLS criados pelo OkHttp.
+    ///
+    /// O OkHttp sempre camada o TLS sobre o socket plano já criado pelo
+    /// [ProtectedSocketFactory]; nesse caso o socket base já está protegido.
     private class ProtectedSslSocketFactory(
         private val delegate: SSLSocketFactory,
         private val vpn: VpnService,
     ) : SSLSocketFactory() {
-        private fun protect(socket: Socket): Socket {
-            if (!vpn.protect(socket)) throw IOException("Falha ao proteger socket TLS do upstream")
+        private fun newProtectedSocket(localAddress: InetAddress? = null, localPort: Int = 0): Socket {
+            val socket = delegate.createSocket()
+            try {
+                socket.bind(InetSocketAddress(localAddress ?: InetAddress.getByAddress(ByteArray(4)), localPort))
+                if (!vpn.protect(socket)) {
+                    throw IOException("Falha ao proteger socket TLS do upstream")
+                }
+            } catch (error: IOException) {
+                runCatching { socket.close() }
+                throw error
+            }
             return socket
         }
 
         override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
-        override fun createSocket(): Socket = protect(delegate.createSocket())
+        override fun createSocket(): Socket = newProtectedSocket()
 
         override fun createSocket(host: String, port: Int): Socket =
-            protect(delegate.createSocket(host, port))
+            newProtectedSocket().apply { connect(InetSocketAddress(host, port)) }
 
         override fun createSocket(
             host: String,
             port: Int,
             localHost: InetAddress,
             localPort: Int,
-        ): Socket = protect(delegate.createSocket(host, port, localHost, localPort))
+        ): Socket = newProtectedSocket(localHost, localPort).apply {
+            connect(InetSocketAddress(host, port))
+        }
 
         override fun createSocket(address: InetAddress, port: Int): Socket =
-            protect(delegate.createSocket(address, port))
+            newProtectedSocket().apply { connect(InetSocketAddress(address, port)) }
 
         override fun createSocket(
             address: InetAddress,
             port: Int,
             localAddress: InetAddress,
             localPort: Int,
-        ): Socket = protect(delegate.createSocket(address, port, localAddress, localPort))
+        ): Socket = newProtectedSocket(localAddress, localPort).apply {
+            connect(InetSocketAddress(address, port))
+        }
 
         override fun createSocket(socket: Socket, host: String, port: Int, autoClose: Boolean): Socket =
-            protect(delegate.createSocket(socket, host, port, autoClose))
+            delegate.createSocket(socket, host, port, autoClose)
     }
 
     /// Dns do OkHttp que nunca usa o resolvedor do sistema (evita loop TUN).
