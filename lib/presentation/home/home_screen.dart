@@ -176,6 +176,177 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         : Icon(activeOrStarting ? Icons.power_settings_new : Icons.play_arrow);
 
+    final statusCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  activeOrStarting ? Icons.shield : Icons.shield_outlined,
+                  color: shieldColor,
+                  size: 36,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        stateLabel(shownState),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: buttonDisabled ? null : _toggleProtection,
+              icon: buttonIcon,
+              label: Text(buttonLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final quickAccessCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: widget.onOpenLog,
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Log'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: widget.onOpenBlocked,
+                icon: const Icon(Icons.block_outlined),
+                label: const Text('Bloqueados'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final warningWidgets = <Widget>[
+      if (status?.privateDnsWarning == true) ...[
+        const SizedBox(height: 12),
+        const _WarningCard(
+          icon: Icons.warning_amber_rounded,
+          text:
+              'O "DNS Privado" do sistema está em modo estrito e pode ignorar o filtro. '
+              'Em Configurações do Android › Rede › DNS privado, escolha Automático ou Desligado.',
+        ),
+      ],
+      if (state == ProtectionState.revoked) ...[
+        const SizedBox(height: 12),
+        const _WarningCard(
+          icon: Icons.vpn_key_off_outlined,
+          text:
+              'A VPN foi revogada pelo sistema. Ative a proteção novamente para retomar o filtro.',
+        ),
+      ],
+      if (state == ProtectionState.error && status?.errorMessage != null) ...[
+        const SizedBox(height: 12),
+        _WarningCard(icon: Icons.error_outline, text: status!.errorMessage!),
+      ],
+      if (!batteryExempt && settings != null) ...[
+        const SizedBox(height: 12),
+        _WarningCard(
+          icon: Icons.battery_alert_outlined,
+          text:
+              'Otimização de bateria ativa: o Android pode encerrar a proteção em segundo plano.',
+          actionLabel: 'Isentar',
+          onAction: _requestBatteryExemption,
+        ),
+      ],
+    ];
+
+    final summaryCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Resumo de hoje', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            _StatRow(
+              label: 'Consultas',
+              value: numberFormat.format(
+                logStats?.queriesToday ?? status?.queriesToday ?? 0,
+              ),
+            ),
+            const Divider(height: 20),
+            _StatRow(
+              label: 'Bloqueios',
+              value: numberFormat.format(
+                logStats?.blockedToday ?? status?.blockedToday ?? 0,
+              ),
+            ),
+            const Divider(height: 20),
+            _StatRow(
+              label: 'Domínios bloqueados',
+              value: domainSummary == null
+                  ? '—'
+                  : numberFormat.format(domainSummary.blockedCount),
+            ),
+            const Divider(height: 20),
+            _StatRow(
+              label: 'Upstream',
+              value: status?.upstreamLabel ?? 'Não configurado',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final privacyCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.privacy_tip_outlined,
+                  color: theme.colorScheme.secondary,
+                ),
+                const SizedBox(width: 10),
+                Text('Privacidade', style: theme.textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'O e-look analisa apenas nomes de domínio das consultas DNS '
+              'localmente no dispositivo. Nenhum histórico é enviado a servidores.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
         leading: Padding(
@@ -194,183 +365,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Card(
-              child: Padding(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Tablet/landscape: duas colunas; celular: coluna única.
+            final wide = constraints.maxWidth >= 1000;
+            if (!wide) {
+              return ListView(
                 padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  statusCard,
+                  const SizedBox(height: 12),
+                  quickAccessCard,
+                  ...warningWidgets,
+                  const SizedBox(height: 16),
+                  summaryCard,
+                  const SizedBox(height: 16),
+                  privacyCard,
+                ],
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1260),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          activeOrStarting
-                              ? Icons.shield
-                              : Icons.shield_outlined,
-                          color: shieldColor,
-                          size: 36,
-                        ),
-                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                stateLabel(shownState),
-                                style: theme.textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                subtitle,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
+                              statusCard,
+                              const SizedBox(height: 16),
+                              quickAccessCard,
+                              ...warningWidgets,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              summaryCard,
+                              const SizedBox(height: 16),
+                              privacyCard,
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: buttonDisabled ? null : _toggleProtection,
-                      icon: buttonIcon,
-                      label: Text(buttonLabel),
-                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: widget.onOpenLog,
-                        icon: const Icon(Icons.receipt_long_outlined),
-                        label: const Text('Log'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: widget.onOpenBlocked,
-                        icon: const Icon(Icons.block_outlined),
-                        label: const Text('Bloqueados'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (status?.privateDnsWarning == true) ...[
-              const SizedBox(height: 12),
-              const _WarningCard(
-                icon: Icons.warning_amber_rounded,
-                text:
-                    'O "DNS Privado" do sistema está em modo estrito e pode ignorar o filtro. '
-                    'Em Configurações do Android › Rede › DNS privado, escolha Automático ou Desligado.',
-              ),
-            ],
-            if (state == ProtectionState.revoked) ...[
-              const SizedBox(height: 12),
-              const _WarningCard(
-                icon: Icons.vpn_key_off_outlined,
-                text:
-                    'A VPN foi revogada pelo sistema. Ative a proteção novamente para retomar o filtro.',
-              ),
-            ],
-            if (state == ProtectionState.error &&
-                status?.errorMessage != null) ...[
-              const SizedBox(height: 12),
-              _WarningCard(
-                icon: Icons.error_outline,
-                text: status!.errorMessage!,
-              ),
-            ],
-            if (!batteryExempt && settings != null) ...[
-              const SizedBox(height: 12),
-              _WarningCard(
-                icon: Icons.battery_alert_outlined,
-                text:
-                    'Otimização de bateria ativa: o Android pode encerrar a proteção em segundo plano.',
-                actionLabel: 'Isentar',
-                onAction: _requestBatteryExemption,
-              ),
-            ],
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Resumo de hoje', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                    _StatRow(
-                      label: 'Consultas',
-                      value: numberFormat.format(
-                        logStats?.queriesToday ?? status?.queriesToday ?? 0,
-                      ),
-                    ),
-                    const Divider(height: 20),
-                    _StatRow(
-                      label: 'Bloqueios',
-                      value: numberFormat.format(
-                        logStats?.blockedToday ?? status?.blockedToday ?? 0,
-                      ),
-                    ),
-                    const Divider(height: 20),
-                    _StatRow(
-                      label: 'Domínios bloqueados',
-                      value: domainSummary == null
-                          ? '—'
-                          : numberFormat.format(domainSummary.blockedCount),
-                    ),
-                    const Divider(height: 20),
-                    _StatRow(
-                      label: 'Upstream',
-                      value: status?.upstreamLabel ?? 'Não configurado',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.privacy_tip_outlined,
-                          color: theme.colorScheme.secondary,
-                        ),
-                        const SizedBox(width: 10),
-                        Text('Privacidade', style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'O e-look analisa apenas nomes de domínio das consultas DNS '
-                      'localmente no dispositivo. Nenhum histórico é enviado a servidores.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

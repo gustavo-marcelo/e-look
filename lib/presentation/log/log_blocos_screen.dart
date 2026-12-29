@@ -101,157 +101,165 @@ class _LogTabState extends ConsumerState<_LogTab> {
     final entriesAsync = ref.watch(logEntriesProvider);
     final theme = Theme.of(context);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TextField(
-            controller: _searchController,
-            onChanged: _onSearchChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Buscar domínio ou app',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: spec.query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Limpar busca',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(logFilterProvider.notifier).setQuery('');
-                      },
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar domínio ou app',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: spec.query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpar busca',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _searchController.clear();
+                            ref.read(logFilterProvider.notifier).setQuery('');
+                          },
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Todos'),
+                          selected: spec.action == LogActionFilter.all,
+                          onSelected: (_) => ref
+                              .read(logFilterProvider.notifier)
+                              .setAction(LogActionFilter.all),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Bloqueados'),
+                          selected: spec.action == LogActionFilter.blocked,
+                          onSelected: (_) => ref
+                              .read(logFilterProvider.notifier)
+                              .setAction(LogActionFilter.blocked),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Permitidos'),
+                          selected: spec.action == LogActionFilter.allowed,
+                          onSelected: (_) => ref
+                              .read(logFilterProvider.notifier)
+                              .setAction(LogActionFilter.allowed),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: spec.paused ? 'Retomar atualização' : 'Pausar',
+                    icon: Icon(
+                      spec.paused
+                          ? Icons.play_arrow
+                          : Icons.pause_circle_outline,
+                    ),
+                    onPressed: () => ref
+                        .read(logFilterProvider.notifier)
+                        .setPaused(!spec.paused),
+                  ),
+                  IconButton(
+                    tooltip: 'Limpar log',
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    onPressed: _confirmClear,
+                  ),
+                ],
+              ),
+            ),
+            if (spec.packageName != null || spec.paused)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: Row(
                   children: [
-                    ChoiceChip(
-                      label: const Text('Todos'),
-                      selected: spec.action == LogActionFilter.all,
-                      onSelected: (_) => ref
-                          .read(logFilterProvider.notifier)
-                          .setAction(LogActionFilter.all),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Bloqueados'),
-                      selected: spec.action == LogActionFilter.blocked,
-                      onSelected: (_) => ref
-                          .read(logFilterProvider.notifier)
-                          .setAction(LogActionFilter.blocked),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Permitidos'),
-                      selected: spec.action == LogActionFilter.allowed,
-                      onSelected: (_) => ref
-                          .read(logFilterProvider.notifier)
-                          .setAction(LogActionFilter.allowed),
-                    ),
+                    if (spec.paused) const _PausedBadge(),
+                    if (spec.paused && spec.packageName != null)
+                      const SizedBox(width: 8),
+                    if (spec.packageName != null)
+                      InputChip(
+                        label: Text('App: ${spec.packageName}'),
+                        onDeleted: () => ref
+                            .read(logFilterProvider.notifier)
+                            .setPackage(null),
+                      ),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: spec.paused ? 'Retomar atualização' : 'Pausar',
-                icon: Icon(
-                  spec.paused ? Icons.play_arrow : Icons.pause_circle_outline,
+            Expanded(
+              child: entriesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => _ErrorState(
+                  message: 'Não foi possível carregar o log: $error',
+                  onRetry: _refresh,
                 ),
-                onPressed: () => ref
-                    .read(logFilterProvider.notifier)
-                    .setPaused(!spec.paused),
-              ),
-              IconButton(
-                tooltip: 'Limpar log',
-                icon: const Icon(Icons.delete_sweep_outlined),
-                onPressed: _confirmClear,
-              ),
-            ],
-          ),
-        ),
-        if (spec.packageName != null || spec.paused)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Row(
-              children: [
-                if (spec.paused) const _PausedBadge(),
-                if (spec.paused && spec.packageName != null)
-                  const SizedBox(width: 8),
-                if (spec.packageName != null)
-                  InputChip(
-                    label: Text('App: ${spec.packageName}'),
-                    onDeleted: () =>
-                        ref.read(logFilterProvider.notifier).setPackage(null),
-                  ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: entriesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => _ErrorState(
-              message: 'Não foi possível carregar o log: $error',
-              onRetry: _refresh,
-            ),
-            data: (entries) {
-              if (entries.isEmpty) {
-                return RefreshIndicator(
-                  onRefresh: _refresh,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.2,
+                data: (entries) {
+                  if (entries.isEmpty) {
+                    return RefreshIndicator(
+                      onRefresh: _refresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.2,
+                          ),
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 48,
+                            color: theme.colorScheme.outline,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            spec.action == LogActionFilter.all &&
+                                    spec.query.isEmpty &&
+                                    spec.packageName == null
+                                ? 'Nenhuma consulta registrada ainda.\nAtive a proteção para começar a registrar.'
+                                : 'Nenhum resultado para os filtros atuais.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      Icon(
-                        Icons.receipt_long_outlined,
-                        size: 48,
-                        color: theme.colorScheme.outline,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        spec.action == LogActionFilter.all &&
-                                spec.query.isEmpty &&
-                                spec.packageName == null
-                            ? 'Nenhuma consulta registrada ainda.\nAtive a proteção para começar a registrar.'
-                            : 'Nenhum resultado para os filtros atuais.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    return _LogEntryTile(
-                      entry: entry,
-                      onTap: () => _showEntryDetail(entry),
                     );
-                  },
-                ),
-              );
-            },
-          ),
+                  }
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                      itemCount: entries.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        return _LogEntryTile(
+                          entry: entry,
+                          onTap: () => _showEntryDetail(entry),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -679,197 +687,210 @@ class _BlockedTabState extends ConsumerState<_BlockedTab> {
     final theme = Theme.of(context);
     final numberFormat = NumberFormat.decimalPattern('pt_BR');
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TextField(
-            controller: _searchController,
-            onChanged: _onSearchChanged,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: 'Buscar domínio',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: spec.query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Limpar busca',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(domainFilterProvider.notifier).setQuery('');
-                      },
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ChoiceChip(
-                label: const Text('Todos'),
-                selected: spec.isAllowed == null,
-                onSelected: (_) =>
-                    ref.read(domainFilterProvider.notifier).setIsAllowed(null),
-              ),
-              ChoiceChip(
-                label: const Text('Bloqueados'),
-                selected: spec.isAllowed == false,
-                onSelected: (_) =>
-                    ref.read(domainFilterProvider.notifier).setIsAllowed(false),
-              ),
-              ChoiceChip(
-                label: const Text('Permitidos'),
-                selected: spec.isAllowed == true,
-                onSelected: (_) =>
-                    ref.read(domainFilterProvider.notifier).setIsAllowed(true),
-              ),
-              DropdownButton<DomainSource?>(
-                value: spec.source,
-                underline: const SizedBox.shrink(),
-                items: [
-                  const DropdownMenuItem<DomainSource?>(
-                    value: null,
-                    child: Text('Todas as origens'),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar domínio',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: spec.query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpar busca',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _searchController.clear();
+                            ref
+                                .read(domainFilterProvider.notifier)
+                                .setQuery('');
+                          },
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  for (final source in DomainSource.values)
-                    DropdownMenuItem<DomainSource?>(
-                      value: source,
-                      child: Text(sourceLabel(source)),
-                    ),
-                ],
-                onChanged: (value) =>
-                    ref.read(domainFilterProvider.notifier).setSource(value),
+                ),
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: pageAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => _ErrorState(
-              message: 'Não foi possível carregar a lista: $error',
-              onRetry: _refresh,
             ),
-            data: (page) {
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  children: [
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${numberFormat.format(page.total)} regras',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${numberFormat.format(page.blockedCount)} bloqueios · '
-                              '${numberFormat.format(page.allowedCount)} exceções\n'
-                              'Embutidas: ${numberFormat.format(page.builtinCount)} · '
-                              'Usuária: ${numberFormat.format(page.userCount)} · '
-                              'Importadas: ${numberFormat.format(page.importedCount)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Todos'),
+                    selected: spec.isAllowed == null,
+                    onSelected: (_) => ref
+                        .read(domainFilterProvider.notifier)
+                        .setIsAllowed(null),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Bloqueados'),
+                    selected: spec.isAllowed == false,
+                    onSelected: (_) => ref
+                        .read(domainFilterProvider.notifier)
+                        .setIsAllowed(false),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Permitidos'),
+                    selected: spec.isAllowed == true,
+                    onSelected: (_) => ref
+                        .read(domainFilterProvider.notifier)
+                        .setIsAllowed(true),
+                  ),
+                  DropdownButton<DomainSource?>(
+                    value: spec.source,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      const DropdownMenuItem<DomainSource?>(
+                        value: null,
+                        child: Text('Todas as origens'),
+                      ),
+                      for (final source in DomainSource.values)
+                        DropdownMenuItem<DomainSource?>(
+                          value: source,
+                          child: Text(sourceLabel(source)),
+                        ),
+                    ],
+                    onChanged: (value) => ref
+                        .read(domainFilterProvider.notifier)
+                        .setSource(value),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: pageAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => _ErrorState(
+                  message: 'Não foi possível carregar a lista: $error',
+                  onRetry: _refresh,
+                ),
+                data: (page) {
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      children: [
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                FilledButton.tonalIcon(
-                                  onPressed: _showAddDialog,
-                                  icon: const Icon(Icons.add),
-                                  label: const Text('Adicionar domínio'),
+                                Text(
+                                  '${numberFormat.format(page.total)} regras',
+                                  style: theme.textTheme.titleMedium,
                                 ),
-                                OutlinedButton.icon(
-                                  onPressed: _importing ? null : _importHosts,
-                                  icon: _importing
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(Icons.upload_file),
-                                  label: const Text('Importar hosts'),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${numberFormat.format(page.blockedCount)} bloqueios · '
+                                  '${numberFormat.format(page.allowedCount)} exceções\n'
+                                  'Embutidas: ${numberFormat.format(page.builtinCount)} · '
+                                  'Usuária: ${numberFormat.format(page.userCount)} · '
+                                  'Importadas: ${numberFormat.format(page.importedCount)}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    FilledButton.tonalIcon(
+                                      onPressed: _showAddDialog,
+                                      icon: const Icon(Icons.add),
+                                      label: const Text('Adicionar domínio'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: _importing
+                                          ? null
+                                          : _importHosts,
+                                      icon: _importing
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.upload_file),
+                                      label: const Text('Importar hosts'),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (page.items.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.travel_explore,
-                              size: 48,
-                              color: theme.colorScheme.outline,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Nenhum domínio encontrado para os filtros atuais.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      for (final rule in page.items)
-                        _DomainTile(
-                          rule: rule,
-                          onToggle: (enabled) => ref
-                              .read(domainPageProvider.notifier)
-                              .setEnabled(rule, enabled),
-                          onRemove: () => _confirmRemove(rule),
-                        ),
-                    if (page.hasMore)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Center(
-                          child: page.loadingMore
-                              ? const CircularProgressIndicator()
-                              : OutlinedButton.icon(
-                                  onPressed: () => ref
-                                      .read(domainPageProvider.notifier)
-                                      .loadMore(),
-                                  icon: const Icon(Icons.expand_more),
-                                  label: Text(
-                                    'Carregar mais (${numberFormat.format(page.items.length)} de ${numberFormat.format(page.total)})',
+                        const SizedBox(height: 8),
+                        if (page.items.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.travel_explore,
+                                  size: 48,
+                                  color: theme.colorScheme.outline,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Nenhum domínio encontrado para os filtros atuais.',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+                              ],
+                            ),
+                          )
+                        else
+                          for (final rule in page.items)
+                            _DomainTile(
+                              rule: rule,
+                              onToggle: (enabled) => ref
+                                  .read(domainPageProvider.notifier)
+                                  .setEnabled(rule, enabled),
+                              onRemove: () => _confirmRemove(rule),
+                            ),
+                        if (page.hasMore)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Center(
+                              child: page.loadingMore
+                                  ? const CircularProgressIndicator()
+                                  : OutlinedButton.icon(
+                                      onPressed: () => ref
+                                          .read(domainPageProvider.notifier)
+                                          .loadMore(),
+                                      icon: const Icon(Icons.expand_more),
+                                      label: Text(
+                                        'Carregar mais (${numberFormat.format(page.items.length)} de ${numberFormat.format(page.total)})',
+                                      ),
+                                    ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
