@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="e-look: filtro DNS local para Android que bloqueia anúncios e rastreamento sem coletar nenhum dado. Privacidade em primeiro lugar.">
+  <meta name="theme-color" content="#0F0A1F">
+  <title>e-look — Privacidade em primeiro lugar</title>
+  <style>
+    :root {
+      --primary: #7C3AED;
+      --primary-soft: #3B1E7A;
+      --secondary: #2DD4BF;
+      --secondary-soft: #134E4A;
+      --bg: #0F0A1F;
+      --surface: #1E1633;
+      --surface-2: #171028;
+      --text: #FFFFFF;
+      --text-muted: #A79EB8;
+      --outline: rgba(167, 158, 184, 0.24);
+      --outline-strong: rgba(167, 158, 184, 0.42);
+      --danger: #FF7177;
+      --radius: 18px;
+      --max: 1120px;
+      --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 620px at 12% -10%, rgba(124, 58, 237, 0.35), transparent 62%),
+        radial-gradient(900px 540px at 100% 8%, rgba(45, 212, 191, 0.18), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--secondary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    .wrap {
+      width: min(100% - 40px, var(--max));
+      margin-inline: auto;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(15, 10, 31, 0.82);
+      border-bottom: 1px solid var(--outline);
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.01em;
+    }
+    .brand img { width: 36px; height: 39px; object-fit: contain; }
+
+    nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    nav a {
+      display: inline-block;
+      padding: 7px 12px;
+      border-radius: 999px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background 0.2s, color 0.2s;
+    }
+    nav a:hover {
+      color: var(--text);
+      background: rgba(124, 58, 237, 0.22);
+      text-decoration: none;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border: 1px solid var(--outline);
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.10);
+      color: var(--secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    h1 {
+      margin: 18px 0 14px;
+      font-size: clamp(2.4rem, 5vw, 3.65rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+    h1 .grad {
+      background: linear-gradient(90deg, #A78BFA 0%, var(--secondary) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .lead {
+      margin: 0 0 26px;
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      max-width: 56ch;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 30px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .badge svg { width: 15px; height: 15px; color: var(--secondary); flex: none; }
+
+    .cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 20px;
+      border-radius: 14px;
+      font-weight: 650;
+      font-size: 0.98rem;
+      text-decoration: none;
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #8B5CF6, var(--primary));
+      color: #fff;
+      box-shadow: 0 12px 30px rgba(124, 58, 237, 0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-ghost {
+      border: 1px solid var(--outline-strong);
+      color: var(--text);
+      background: rgba(30, 22, 51, 0.55);
+    }
+    .btn-ghost:hover { border-color: var(--secondary); }
+
+    .phone {
+      justify-self: center;
+      width: min(300px, 82vw);
+      padding: 10px;
+      border-radius: 36px;
+      background: linear-gradient(160deg, rgba(124, 58, 237, 0.55), rgba(45, 212, 191, 0.35));
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+    }
+    .phone-screen {
+      border-radius: 28px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .phone img { display: block; width: 100%; height: auto; }
+    .phone-caption {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Sections */
+    section { padding: 54px 0; }
+    .section-head { max-width: 66ch; margin-bottom: 30px; }
+    .kicker {
+      color: var(--secondary);
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    h2 {
+      margin: 8px 0 10px;
+      font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .section-head p { margin: 0; color: var(--text-muted); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(30, 22, 51, 0.95), rgba(23, 16, 40, 0.95));
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .card .ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(124, 58, 237, 0.22);
+      color: #C4B5FD;
+      margin-bottom: 14px;
+    }
+    .card .ico svg { width: 22px; height: 22px; }
+    .card.teal .ico { background: rgba(45, 212, 191, 0.16); color: var(--secondary); }
+    .card h3 { margin: 0 0 8px; font-size: 1.08rem; }
+    .card p { margin: 0; color: var(--text-muted); font-size: 0.94rem; }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      counter-reset: step;
+    }
+    .step {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      padding: 22px 20px 20px;
+    }
+    .step::before {
+      counter-increment: step;
+      content: counter(step);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #8B5CF6, var(--primary));
+      font-weight: 700;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+    .step h3 { margin: 0 0 6px; font-size: 1rem; }
+    .step p { margin: 0; color: var(--text-muted); font-size: 0.92rem; }
+
+    /* Privacy highlight */
+    .privacy {
+      background:
+        radial-gradient(700px 300px at 0% 0%, rgba(45, 212, 191, 0.14), transparent 70%),
+        var(--surface);
+      border: 1px solid rgba(45, 212, 191, 0.38);
+      border-radius: 24px;
+      padding: 32px;
+    }
+    .privacy-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .privacy-top svg { width: 34px; height: 34px; color: var(--secondary); flex: none; margin-top: 4px; }
+    .privacy-top h2 { margin: 0 0 6px; }
+    .privacy-top p { margin: 0; color: var(--text-muted); max-width: 72ch; }
+    .privacy-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .privacy-col {
+      background: rgba(15, 10, 31, 0.55);
+      border: 1px solid var(--outline);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+    .privacy-col h3 { margin: 0 0 10px; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .privacy-col h3 svg { width: 18px; height: 18px; color: var(--secondary); }
+    .privacy-col.warn h3 svg { color: #FBBF24; }
+    .privacy-col ul { margin: 0; padding-left: 18px; color: var(--text-muted); font-size: 0.93rem; }
+    .privacy-col li { margin-bottom: 7px; }
+    .privacy-col li:last-child { margin-bottom: 0; }
+
+    /* Protocol pills */
+    .protocols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(124, 58, 237, 0.18);
+      border: 1px solid rgba(124, 58, 237, 0.45);
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+    .pill.teal {
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.4);
+      color: #99F6E4;
+    }
+
+    /* Limits */
+    .limits {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .limit {
+      border-left: 3px solid var(--primary);
+      background: var(--surface);
+      border-radius: 0 14px 14px 0;
+      padding: 16px 18px;
+      border-top: 1px solid var(--outline);
+      border-right: 1px solid var(--outline);
+      border-bottom: 1px solid var(--outline);
+    }
+    .limit h3 { margin: 0 0 6px; font-size: 0.98rem; }
+    .limit p { margin: 0; color: var(--text-muted); font-size: 0.92rem; }
+
+    /* About/contact */
+    .about-box {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 28px;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--outline);
+      border-radius: 24px;
+      padding: 30px;
+    }
+    .about-box p { color: var(--text-muted); margin: 0 0 10px; }
+    .dev-card {
+      background: rgba(15, 10, 31, 0.6);
+      border: 1px solid var(--outline);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    .dev-card .name { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
+    .dev-card .role { color: var(--text-muted); font-size: 0.86rem; margin-bottom: 12px; }
+    .dev-card a { font-weight: 600; }
+
+    footer {
+      border-top: 1px solid var(--outline);
+      padding: 28px 0 44px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+    }
+    .foot-brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
+    .foot-brand img { width: 24px; height: 26px; object-fit: contain; }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding-top: 46px; gap: 38px; }
+      .phone { order: -1; width: min(240px, 70vw); }
+      .about-box { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      nav { display: none; }
+      section { padding: 40px 0; }
+      .privacy { padding: 22px; }
+      .about-box { padding: 22px; }
+      .btn { width: 100%; justify-content: center; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#top" aria-label="e-look — início">
+        <img src="imagens/logo.png" alt="Logo do e-look: escudo com olho e letra e">
+        <span>e-look</span>
+      </a>
+      <nav aria-label="Seções">
+        <ul>
+          <li><a href="#como-funciona">Como funciona</a></li>
+          <li><a href="#recursos">Recursos</a></li>
+          <li><a href="#privacidade">Privacidade</a></li>
+          <li><a href="#transparencia">Transparência</a></li>
+          <li><a href="#contato">Contato</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <span class="eyebrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/></svg>
+            Filtro DNS local • Android 12+
+          </span>
+          <h1 id="hero-title">Navegue limpo.<br><span class="grad">Nada é coletado.</span></h1>
+          <p class="lead">
+            O <strong>e-look</strong> bloqueia domínios de propaganda e rastreamento
+            direto no DNS do seu celular, sem root, sem VPN de terceiros e sem
+            enviar seus dados para lugar nenhum. O filtro e o histórico ficam
+            inteiramente no seu aparelho.
+          </p>
+          <div class="badges">
+            <span class="badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              Zero coleta de dados
+            </span>
+            <span class="badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+              +85 mil domínios embutidos
+            </span>
+            <span class="badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+              Android 12 ou superior
+            </span>
+            <span class="badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              DoH, DoT e UDP/53
+            </span>
+          </div>
+          <div class="cta">
+            <a class="btn btn-primary" href="#privacidade">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+              Como protegemos sua privacidade
+            </a>
+            <a class="btn btn-ghost" href="#recursos">Ver recursos</a>
+          </div>
+        </div>
+
+        <figure style="margin:0">
+          <div class="phone">
+            <div class="phone-screen">
+              <img src="imagens/screenshot-inicio.png" alt="Tela inicial do e-look mostrando a proteção DNS, atalhos para log e sites bloqueados, aviso de bateria e resumo de hoje.">
+            </div>
+          </div>
+          <figcaption class="phone-caption">Tela inicial do e-look (Android 16)</figcaption>
+        </figure>
+      </section>
+    </div>
+
+    <div class="wrap">
+      <section id="como-funciona" aria-labelledby="como-title">
+        <div class="section-head">
+          <span class="kicker">Como funciona</span>
+          <h2 id="como-title">Um filtro que trabalha em silêncio, só no seu aparelho</h2>
+          <p>O e-look usa a API oficial de VPN do Android em modo DNS-only: apenas as consultas DNS passam pelo filtro; o restante do tráfego continua direto na sua rede.</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <h3>Ativação com consentimento</h3>
+            <p>Você autoriza a conexão VPN no diálogo do próprio Android. O serviço roda em primeiro plano com notificação visível e botão de parar.</p>
+          </article>
+          <article class="step">
+            <h3>Decisão local imediata</h3>
+            <p>Cada domínio é comparado com a lista embutida (indexada em memória). Se estiver na lista, a resposta é <code>NXDOMAIN</code> com SOA TTL 0 — o site falha como se não existisse, sem sair do aparelho.</p>
+          </article>
+          <article class="step">
+            <h3>Upstream escolhido por você</h3>
+            <p>Domínios permitidos são encaminhados por conexão protegida ao resolvedor configurado: Cloudflare, Quad9, Google ou endereço próprio, em DoH, DoT ou UDP/53.</p>
+          </article>
+          <article class="step">
+            <h3>Log e regras em tempo real</h3>
+            <p>O log mostra domínio, horário, decisão e, quando o Android permite, o app chamador. Regras adicionadas ou alteradas valem na próxima consulta, sem reiniciar a VPN.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="recursos" aria-labelledby="recursos-title">
+        <div class="section-head">
+          <span class="kicker">Recursos</span>
+          <h2 id="recursos-title">Tudo o que você precisa para um DNS limpo</h2>
+          <p>Interface em português, tema escuro, controle total da lista e transparência sobre cada decisão.</p>
+        </div>
+        <div class="grid">
+          <article class="card teal">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M5.5 9h13M5.5 15h13M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></span>
+            <h3>Bloqueio que parece inexistente</h3>
+            <p>Respostas <code>NXDOMAIN</code> com SOA de TTL 0 e flags AA/RD/RA, sem cache negativo: o bloqueio vale na hora e não deixa rastro de “bloqueado por app”.</p>
+          </article>
+          <article class="card">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 13h8"/></svg></span>
+            <h3>Lista inicial pronta</h3>
+            <p>Cerca de 85,5 mil domínios de propaganda e malware embutidos no APK, baseados no projeto StevenBlack/hosts — funciona offline, sem baixar nada.</p>
+          </article>
+          <article class="card">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="17" r="3"/></svg></span>
+            <h3>Log de requisições</h3>
+            <p>Atualização em tempo real com filtros (todos, bloqueados, permitidos), busca por domínio ou app, pausa, limpeza e detalhe completo de cada consulta.</p>
+          </article>
+          <article class="card teal">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <h3>Sites bloqueados e exceções</h3>
+            <p>Pesquise e pagine a lista, ative ou desative regras, adicione domínios manualmente, crie exceções (allowlist) e importe arquivos <code>hosts</code> pelo seletor do Android.</p>
+          </article>
+          <article class="card">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v5a7 7 0 01-14 0V4z"/><path d="M9 20h6M12 16v4"/></svg></span>
+            <h3>Upstream sob seu controle</h3>
+            <p>Presets de Cloudflare, Quad9 e Google em DoH, DoT ou UDP/53, além de endpoint personalizado — trocável sem reiniciar a VPN.</p>
+          </article>
+          <article class="card teal">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></span>
+            <h3>Privacidade por padrão</h3>
+            <p>Sem contas, anúncios, analytics ou telemetria. O log fica no banco privado do app, pode ser desativado para permitidos, tem retenção configurável e não entra em backup na nuvem.</p>
+          </article>
+          <article class="card">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 8h8v3H8zM8 14h5"/></svg></span>
+            <h3>Avisos e diagnóstico</h3>
+            <p>Detecta DNS Privado estrito, VPN revogada e otimização de bateria; inclui teste de resolução de domínio bloqueado x permitido e opção de iniciar após reiniciar.</p>
+          </article>
+          <article class="card teal">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></span>
+            <h3>Leve e persistente</h3>
+            <p>Serviço em primeiro plano com baixo consumo, filtra UDP e TCP/53, sobrevive à troca de rede e mostra claramente quando está ativo.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="privacidade" aria-labelledby="privacidade-title">
+        <div class="privacy">
+          <div class="privacy-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+            <div>
+              <h2 id="privacidade-title">Nada é coletado</h2>
+              <p>
+                O e-look não coleta, não envia e não compartilha dados pessoais ou de uso.
+                Não existem contas, rastreadores, anúncios, analytics ou crash reporting.
+                Não operamos servidores de coleta — porque não há nada para coletar.
+              </p>
+            </div>
+          </div>
+          <div class="privacy-cols">
+            <div class="privacy-col">
+              <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+                Fica só no seu aparelho
+              </h3>
+              <ul>
+                <li>Log de consultas DNS (domínio, horário, decisão, app quando identificável), em banco privado do app.</li>
+                <li>Preferências: upstream, retenção do log, privacidade, auto-start após boot.</li>
+                <li>Lista embutida e suas regras de bloqueio ou exceção.</li>
+                <li>Sem backup em nuvem (<code>allowBackup=false</code>); apagado ao desinstalar.</li>
+              </ul>
+            </div>
+            <div class="privacy-col warn">
+              <h3>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M12 19h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                O que sai do aparelho
+              </h3>
+              <ul>
+                <li>Somente consultas DNS de domínios permitidos, encaminhadas ao resolvedor upstream que você escolher (padrão: Cloudflare DoH em 1.1.1.1, por HTTPS).</li>
+                <li>Domínios bloqueados são respondidos localmente com <code>NXDOMAIN</code> e não são enviados a ninguém.</li>
+                <li>Não há outras requisições de rede no MVP: nenhuma checagem de atualização, telemetria ou anúncio.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="protocols" aria-label="Protocolos de upstream suportados">
+            <span class="pill teal">DoH — HTTPS criptografado</span>
+            <span class="pill teal">DoT — TLS na porta 853</span>
+            <span class="pill">UDP/53</span>
+            <span class="pill">Cloudflare • Quad9 • Google • customizado</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="transparencia" aria-labelledby="transparencia-title">
+        <div class="section-head">
+          <span class="kicker">Transparência</span>
+          <h2 id="transparencia-title">Limitações que você merece saber</h2>
+          <p>Privacidade também é ser honesto sobre o que a plataforma permite e o que ainda está no roadmap.</p>
+        </div>
+        <div class="limits">
+          <article class="limit">
+            <h3>Filtro DNS-only</h3>
+            <p>Aplicativos com DNS próprio (DoH/DoT embutido) ou conexões diretas por IP podem contornar o filtro. Um modo de túnel completo está previsto para a v2.</p>
+          </article>
+          <article class="limit">
+            <h3>DNS Privado estrito</h3>
+            <p>Se o “DNS Privado” do Android estiver em modo estrito, o sistema pode sobrepor o filtro. O app detecta e avisa na tela inicial.</p>
+          </article>
+          <article class="limit">
+            <h3>Quem chamou a consulta</h3>
+            <p>A identificação do app chamador é por melhor esforço, via API oficial do Android quando a ROM expõe o UID do socket DNS. Quando não é possível, o log mostra “App não identificado”.</p>
+          </article>
+          <article class="limit">
+            <h3>Cache do sistema</h3>
+            <p>Respostas já em cache do Android não geram pacote DNS e, portanto, não aparecem no log nem no contador.</p>
+          </article>
+          <article class="limit">
+            <h3>Lista de bloqueio</h3>
+            <p>A lista inicial é baseada no StevenBlack/hosts (licença MIT e fontes de terceiros atribuídas; algumas com restrição não comercial). O crédito e as licenças acompanham o app.</p>
+          </article>
+          <article class="limit">
+            <h3>Atualização remota (v2)</h3>
+            <p>A sincronização com API de domínios está planejada para a versão 2: será opcional, com verificação de integridade e rollback offline-first.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="contato" aria-labelledby="contato-title">
+        <div class="about-box">
+          <div>
+            <span class="kicker">Sobre o projeto</span>
+            <h2 id="contato-title" style="margin-top:8px">Feito para proteger sua privacidade</h2>
+            <p>
+              O e-look nasceu de uma ideia simples: bloquear propaganda e rastreamento
+              não deveria custar seus dados. O filtro roda localmente, o código é
+              enxuto e cada escolha — inclusive qual resolvedor DNS usar — é sua.
+            </p>
+            <p>
+              Aplicativo exclusivo para Android 12 ou superior (pacote
+              <code>ai.espalha.elook</code>), com identidade visual dark-first,
+              interface em português e tela “Sobre” com a política de privacidade
+              completa dentro do app.
+            </p>
+          </div>
+          <div class="dev-card">
+            <div class="name">Gustavo Marcelo Costa</div>
+            <div class="role">Desenvolvedor • espalha.ai</div>
+            <div>
+              <a href="mailto:gustavo@espalha.ai">gustavo@espalha.ai</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <div class="foot-brand">
+        <img src="imagens/logo.png" alt="">
+        <span>e-look</span>
+      </div>
+      <div>
+        Versão 1.0.0 • Android 12+ • <a href="mailto:gustavo@espalha.ai">gustavo@espalha.ai</a>
+      </div>
+      <div>
+        Nada é coletado. Nenhum dado sai do seu aparelho, exceto as consultas DNS permitidas ao resolvedor escolhido.
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

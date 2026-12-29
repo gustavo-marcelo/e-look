@@ -10,6 +10,7 @@ Aplicativo Flutter **somente Android** (API 31 / Android 12 ou superior) que fil
 - `docs/POLITICA_PRIVACIDADE.md` — política de privacidade (pt-BR).
 - `docs/ASSINATURA_RELEASE.md` — keystore, build de release (R8) e verificação de assinatura.
 - `docs/CHECKLIST_PLAY.md` — checklist de publicação na Google Play.
+- `docs/apresentacao.html` — página de apresentação do aplicativo (abra no navegador).
 
 ## Status do projeto
 
