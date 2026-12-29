@@ -53,6 +53,8 @@
 4. **Parada presa em "Parando…":** o sistema mantém um binding no `VpnService` enquanto a VPN está ativa; `stopService()` não disparava `onDestroy`. Corrigido com encerramento explícito na instância do serviço.
 5. **Banco sem dados na Home:** consulta de domínios podia ocorrer antes do seed; repositório agora aguarda o seed (`ensureBuiltinSeeded`) antes de consultar/editar.
 6. **Privacidade:** `android:allowBackup="false"` e `fullBackupContent="false"` adicionados para impedir backup em nuvem do log local.
+7. **ANR no primeiro uso em emulador lento:** o `onStartCommand` carregava a lista no thread principal. Agora o serviço sobe em primeiro plano imediatamente, carrega as regras em IO e estabelece a TUN no handler principal sem bloquear; o fechamento do upstream na parada roda em thread própria (evita `NetworkOnMainThreadException` no `evictAll`).
+8. **Vídeo para a Play Console:** demonstração de `FOREGROUND_SERVICE_SPECIAL_USE` gravada no emulador Pixel Tablet em `docs/videos/elook-foreground-service-demo.mp4` (veja `docs/videos/README.md`).
 
 ---
 

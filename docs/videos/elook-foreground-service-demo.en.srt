@@ -1,0 +1,43 @@
+1
+00:00:00,000 --> 00:00:03,200
+e-look — Android 12+ local DNS filter
+
+2
+00:00:03,200 --> 00:00:08,500
+VPN consent granted by the user; the service
+starts as FOREGROUND_SERVICE_SPECIAL_USE
+(subtype vpn_dns_filter)
+
+3
+00:00:08,500 --> 00:00:14,500
+Notification permission (Android 13+) for the
+persistent foreground service notification
+
+4
+00:00:14,500 --> 00:00:23,000
+Foreground service running: "Proteção ativa"
+— local DNS filtering active
+
+5
+00:00:23,000 --> 00:00:29,500
+Persistent notification:
+"e-look protegendo sua rede" • action "Parar"
+
+6
+00:00:29,500 --> 00:00:36,000
+Real-time log: doubleclick.net blocked (NXDOMAIN)
+and www.wikipedia.org allowed
+
+7
+00:00:36,000 --> 00:00:44,500
+Service keeps running in the foreground
+while the app is in the background
+
+8
+00:00:44,500 --> 00:00:48,500
+Back to e-look
+
+9
+00:00:48,500 --> 00:00:55,700
+"Parar" stops the foreground service
+and removes the notification

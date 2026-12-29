@@ -53,11 +53,13 @@ class UpstreamResolver(
 
     /// Descarta conexões ociosas/em cache (ex.: ao trocar de rede).
     fun resetConnections() {
-        synchronized(this) {
-            httpClient?.dispatcher?.executorService?.shutdownNow()
-            httpClient?.connectionPool?.evictAll()
+        val previous = synchronized(this) {
+            val current = httpClient
             httpClient = null
+            current
         }
+        runCatching { previous?.dispatcher?.executorService?.shutdownNow() }
+        runCatching { previous?.connectionPool?.evictAll() }
     }
 
     fun close() {

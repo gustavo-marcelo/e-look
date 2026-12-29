@@ -11,7 +11,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -36,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -62,6 +63,9 @@ class ElookVpnService : VpnService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var uidResolver: UidResolver
     private val rulesListener = { reloadRules() }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var startInProgress = false
+    private var startToken = 0
     private val connectivityManager by lazy {
         getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     }
@@ -104,12 +108,14 @@ class ElookVpnService : VpnService() {
             shutdownNow()
             return START_NOT_STICKY
         }
-        if (isRunning) return START_STICKY
+        if (isRunning || startInProgress) return START_STICKY
 
         stopped = false
         revoked = false
         stoppedExplicitly = false
         lastError = null
+        startInProgress = true
+        val token = ++startToken
         queryCount.set(0)
         blockedCount.set(0)
         emitStatus(ProtectionState.STARTING)
@@ -117,13 +123,44 @@ class ElookVpnService : VpnService() {
         try {
             val p = Preferences(this)
             upstream.configure(p.upstreamType, p.upstreamEndpoint)
-            runBlocking(Dispatchers.IO) {
+            // Sobe o serviço em primeiro plano imediatamente (exigência do
+            // Android e notificação visível enquanto a lista é preparada).
+            startVpnForeground()
+        } catch (error: Exception) {
+            startInProgress = false
+            lastError = error.message ?: "Falha ao iniciar a VPN"
+            cleanup()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        // Carrega a lista e regras em segundo plano para não bloquear a thread
+        // principal (evita ANR no primeiro uso, enquanto a lista é semeada).
+        serviceScope.launch {
+            try {
                 ElookRepository.ensureBuiltinSeeded()
                 filterEngine.replaceRules(ElookRepository.loadEnabledRules())
+            } catch (error: Exception) {
+                Log.w(
+                    TAG,
+                    "Falha ao carregar regras: ${error.javaClass.simpleName}: ${error.message}",
+                )
             }
-            ElookRepository.addRulesListener(rulesListener)
+            mainHandler.post { finishStart(token) }
+        }
+        return START_STICKY
+    }
 
-            startVpnForeground()
+    /// Estabelece a interface TUN depois que a lista de regras foi carregada.
+    /// Executa na thread principal, sem bloquear.
+    private fun finishStart(token: Int) {
+        if (!startInProgress || token != startToken) return
+        if (stopped || stoppedExplicitly) {
+            startInProgress = false
+            return
+        }
+        try {
+            ElookRepository.addRulesListener(rulesListener)
             val fd = Builder()
                 .addAddress(VpnConfig.VPN_ADDRESS, VpnConfig.VPN_PREFIX)
                 .addRoute("10.0.0.0", VpnConfig.VPN_PREFIX)
@@ -135,6 +172,7 @@ class ElookVpnService : VpnService() {
 
             tunFd = fd
             isRunning = true
+            startInProgress = false
             tunThread = Thread({ runTunLoop(fd) }, "elook-tun").apply {
                 isDaemon = true
                 start()
@@ -142,12 +180,11 @@ class ElookVpnService : VpnService() {
             emitStatus(ProtectionState.ACTIVE)
         } catch (error: Exception) {
             // Mantém o erro: onDestroy emitirá ERROR, não OFF.
+            startInProgress = false
             lastError = error.message ?: "Falha ao iniciar a VPN"
             cleanup()
             stopSelf()
-            return START_NOT_STICKY
         }
-        return START_STICKY
     }
 
     /// O sistema revoga a VPN (ex.: usuário ativou outra VPN nas configurações).
@@ -167,6 +204,7 @@ class ElookVpnService : VpnService() {
         lastError = null
         revoked = false
         stoppedExplicitly = true
+        startInProgress = false
         // Libera a UI e remove a notificação primeiro; o fechamento dos
         // recursos ocorre em seguida, sem possibilidade de travar o botão.
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }.onFailure {
@@ -461,6 +499,7 @@ class ElookVpnService : VpnService() {
     private fun cleanup() {
         stopped = true
         isRunning = false
+        startInProgress = false
         runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
         runCatching { ElookRepository.removeRulesListener(rulesListener) }
         runCatching { tunThread?.interrupt() }
@@ -470,8 +509,15 @@ class ElookVpnService : VpnService() {
         runCatching { tcpSessions.clear() }.onFailure {
             Log.w(TAG, "Falha ao limpar sessões TCP: ${it.javaClass.simpleName}: ${it.message}")
         }
-        runCatching { upstream.close() }.onFailure {
-            Log.w(TAG, "Falha ao fechar upstream: ${it.javaClass.simpleName}: ${it.message}")
+        // Fechar sockets/evictar conexões do OkHttp na thread principal lança
+        // NetworkOnMainThreadException; faz em thread própria (daemon).
+        runCatching {
+            Thread({ runCatching { upstream.close() } }, "elook-upstream-close").apply {
+                isDaemon = true
+                start()
+            }
+        }.onFailure {
+            Log.w(TAG, "Falha ao agendar fechamento do upstream: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
