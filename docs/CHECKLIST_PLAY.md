@@ -9,7 +9,7 @@
 - [ ] APK/AAB de release instalado e testado em aparelho físico (R8 ativo).
 
 ## 2. Ficha do app
-- [ ] Nome: **e-look**; descrição curta e longa em pt-BR destacando filtro DNS local, bloqueio de anúncios e privacidade (nada é coletado).
+- [ ] Nome: **e-look**; usar os textos prontos de `docs/DESCRICAO_LOJA.md` (título, descrição curta, descrição completa e novidades da versão).
 - [ ] Ícone 512×512 (a partir de `docs/imagens/logo.png` / ícone gerado) e gráfico de destaque 1024×500.
 - [ ] Capturas de tela (telefone): Home com proteção ativa, Log de requisições, Sites bloqueados, Configurações e tela Sobre.
 - [ ] Categoria: Ferramentas (ou Comunicação); classificação de conteúdo preenchida.
