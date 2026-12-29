@@ -24,10 +24,10 @@ keytool -genkeypair -v -keystore app/elook-upload.jks -alias elook \
   -dname "CN=e-look, OU=Mobile, O=e-look, L=Brazil, ST=BR, C=BR"
 ```
 
-> **Atenção:** o repositório de desenvolvimento pode conter uma keystore local de teste
-> (`android/app/elook-upload.jks` com senha `elook-local-upload`, ambos ignorados pelo Git).
-> Ela **não** deve ser usada para publicar na Google Play. Gere uma keystore definitiva,
-> guarde-a em local seguro e faça backup (ou use o Play App Signing com uma chave de upload própria).
+> **Atenção:** a keystore definitiva do projeto (`android/app/elook-upload.jks`, alias `elook`,
+> RSA 4096, PKCS12) e `android/key.properties` ficam fora do Git (`.gitignore`). Guarde o `.jks`
+> e a senha em local seguro e faça backup: sem eles não é possível assinar atualizações.
+> Recomenda-se também habilitar o Play App Signing no Play Console.
 
 ### Produção (recomendado)
 
