@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
 import 'presentation/about/about_screen.dart';
@@ -47,11 +46,7 @@ class _ElookAppState extends State<ElookApp>
       darkTheme: AppTheme.dark(),
       // Identidade visual oficial é dark-first (docs/paleta-cores.md).
       themeMode: ThemeMode.dark,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('pt', 'BR')],
       home: Scaffold(
         body: IndexedStack(
