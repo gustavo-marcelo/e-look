@@ -55,16 +55,17 @@ Desenvolvido por Gustavo Marcelo Costa — gustavo@espalha.ai
 
 ---
 
-## Novidades da versão 1.0.0 (notas de release, máx. 500 caracteres)
+## Novidades da versão 1.1.0 (notas de release, máx. 500 caracteres)
 
 Primeira versão do e-look:
-• Filtro DNS local com bloqueio NXDOMAIN e lista embutida de ~85 mil domínios; atualização manual pelo StevenBlack/hosts.
+• Filtro DNS local com bloqueio NXDOMAIN e lista embutida de ~85 mil domínios.
+• Atualização manual da lista de bloqueios pelo StevenBlack/hosts (HTTPS), sem reiniciar a VPN.
 • Upstream DoH, DoT e UDP configurável (Cloudflare, Quad9, Google ou personalizado).
 • Log em tempo real com filtros, busca e app chamador (melhor esforço).
 • Gestão de sites bloqueados, exceções e importação de arquivos hosts.
 • Tela Sobre com política de privacidade: nada é coletado.
 
-*(435 caracteres)*
+*(488 caracteres)*
 
 ---
 

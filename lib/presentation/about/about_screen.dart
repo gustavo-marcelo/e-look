@@ -30,7 +30,7 @@ class AboutScreen extends StatelessWidget {
                       Text('e-look', style: theme.textTheme.headlineSmall),
                       const SizedBox(height: 4),
                       Text(
-                        'Versão 1.0.0',
+                        'Versão 1.1.0',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 (acompanha `docs/ESPECIFICACAO.md`)
 **Data:** 2026-12-29
-**Status:** Concluído — versão 1.0.0 (Fases 0–4 concluídas; validação complementar em outros aparelhos recomendada — ver `docs/RELATORIO_FASE4.md`)
+**Status:** Concluído — versão 1.1.0 (Fases 0–4 concluídas; validação complementar em outros aparelhos recomendada — ver `docs/RELATORIO_FASE4.md`)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Construir o **e-look**, aplicativo Flutter exclusivo para Android que atua como filtro DNS local (via `VpnService`, sem root), bloqueando domínios de propaganda com resposta `NXDOMAIN` e exibindo log em tempo real das consultas e dos aplicativos que as originaram.
 
-**Escopo desta versão (1.0.0):** motor VPN/DNS, lista embutida de domínios com atualização manual pelo StevenBlack/hosts, log local com atribuição de app (melhor esforço), telas Home + Log/Bloqueados + Configurações + Sobre, importação/edição de regras, upstream configurável, tema escuro e privacidade sem coleta.
+**Escopo desta versão (1.1.0):** motor VPN/DNS, lista embutida de domínios com atualização manual pelo StevenBlack/hosts, log local com atribuição de app (melhor esforço), telas Home + Log/Bloqueados + Configurações + Sobre, importação/edição de regras, upstream configurável, tema escuro e privacidade sem coleta.
 
 ---
 

@@ -18,7 +18,7 @@ Aplicativo Flutter **somente Android** (API 31 / Android 12 ou superior) que fil
 - [x] **Fase 1** — Motor VPN/DNS (`VpnService` DNS-only, UDP/TCP 53, `NXDOMAIN` TTL 0, upstream DoH/DoT/UDP protegido).
 - [x] **Fase 2** — Room, lista embutida StevenBlack (~85,5 mil domínios), log persistente com retenção, preferências e atribuição de UID/app (`getConnectionOwnerUid` + fallback `/proc/net`).
 - [x] **Fase 3** — UI completa (Home responsiva para celular/tablet com atalhos e avisos, Log em tempo real com filtros/detalhe, Sites bloqueados com busca/paginação/edição/importação SAF, Configurações com presets de upstream, privacidade, retenção, boot, bateria, diagnóstico e atualização da lista StevenBlack, aba Sobre; 23 testes Dart/widget).
-- [x] **Fase 4** — Release 1.0.0: R8/release assinado com keystore definitiva (AAB + APK), 43 testes JVM com fuzz de robustez, 3 testes instrumentados, `NetworkCallback` para troca de rede, início assíncrono do serviço, `allowBackup=false`, auditoria de privacidade, política de privacidade, textos e capturas de tablet, vídeo de demonstração FGS e checklist da Play Store (ver `docs/RELATORIO_FASE4.md`).
+- [x] **Fase 4** — Release 1.1.0: R8/release assinado com keystore definitiva (AAB + APK), 43 testes JVM com fuzz de robustez, 3 testes instrumentados, `NetworkCallback` para troca de rede, início assíncrono do serviço, `allowBackup=false`, auditoria de privacidade, política de privacidade, textos e capturas de tablet, vídeo de demonstração FGS e checklist da Play Store (ver `docs/RELATORIO_FASE4.md`).
 
 ## Comandos
 
