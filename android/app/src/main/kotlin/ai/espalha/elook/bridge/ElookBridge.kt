@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import ai.espalha.elook.AppSettingsDto
+import ai.espalha.elook.BlocklistInfo
 import ai.espalha.elook.DnsAction
 import ai.espalha.elook.DnsLogEntryDto
 import ai.espalha.elook.DomainMatchType
@@ -259,6 +260,20 @@ object ElookBridge : ElookHostApi {
 
     override suspend fun importHosts(content: String): Long =
         ElookRepository.importHosts(content).toLong()
+
+    override suspend fun getBlocklistInfo(): BlocklistInfo = ElookRepository.blocklistInfo()
+
+    override suspend fun updateBlocklist(): BlocklistInfo {
+        return try {
+            ElookRepository.updateBuiltinBlocklist()
+        } catch (error: Exception) {
+            throw FlutterError(
+                "BLOCKLIST_UPDATE_FAILED",
+                error.message ?: "Não foi possível atualizar a lista de bloqueios.",
+                null,
+            )
+        }
+    }
 
     override suspend fun pickHostsFile(): String? {
         val launcher = activityLauncher

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -93,6 +93,11 @@ class AboutScreen extends StatelessWidget {
                       'O e-look não recebe, não guarda e não vende histórico de '
                       'navegação. A escolha do upstream é sua.',
                     ),
+                    _Bullet(
+                      'Ao tocar em "Atualizar lista" nos Ajustes, o app baixa a '
+                      'lista pública StevenBlack/hosts diretamente do GitHub por '
+                      'HTTPS. Nenhum dado do usuário é enviado nessa requisição.',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -182,7 +187,7 @@ class AboutScreen extends StatelessWidget {
                     _Bullet(
                       'O filtro atua no DNS do dispositivo: aplicativos com DNS '
                       'próprio (DoH/DoT embutido) ou conexões diretas por IP podem '
-                      'não passar pelo filtro. Um modo de túnel completo está previsto para a v2.',
+                      'não passar pelo filtro.',
                     ),
                     _Bullet(
                       'Se o "DNS Privado" do Android estiver em modo estrito, o '
@@ -194,11 +199,10 @@ class AboutScreen extends StatelessWidget {
                       'expor. Quando não é possível, o log mostra "App não identificado".',
                     ),
                     _Bullet(
-                      'A lista inicial de domínios é baseada no projeto '
-                      'StevenBlack/hosts (licença MIT e fontes de terceiros '
-                      'atribuídas; algumas com uso não comercial). Nenhuma '
-                      'requisição de rede é feita para atualizar a lista no MVP; '
-                      'a sincronização com API será opcional na v2.',
+                      'A lista de domínios é baseada no projeto StevenBlack/hosts '
+                      '(licença MIT e fontes de terceiros atribuídas; algumas com '
+                      'uso não comercial) e pode ser atualizada manualmente em '
+                      'Ajustes.',
                     ),
                   ],
                 ),

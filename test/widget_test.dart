@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:e_look/app.dart';
 import 'package:e_look/core/bridge/elook_bridge.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_elook_api.dart';
 
@@ -334,6 +334,35 @@ void main() {
     expect(api.settings.logAllowedQueries, isFalse);
     expect(api.settings.autoStartOnBoot, isTrue);
     expect(find.text('Configurações salvas.'), findsOneWidget);
+  });
+
+  testWidgets('atualiza a lista de bloqueios pelo StevenBlack', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
+
+    final settingsScrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Atualizar lista (StevenBlack)'),
+      250,
+      scrollable: settingsScrollable,
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atualizar lista (StevenBlack)'));
+    await tester.pumpAndSettle();
+
+    expect(api.calls, contains('updateBlocklist'));
+    expect(find.textContaining('Lista atualizada: 85.523'), findsOneWidget);
+    expect(
+      find.text('Fonte: StevenBlack/hosts (atualizada online)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('configurações solicita isenção da bateria', (tester) async {

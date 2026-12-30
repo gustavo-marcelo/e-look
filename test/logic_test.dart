@@ -32,7 +32,6 @@ void main() {
       expect(sourceLabel(DomainSource.builtin), 'Embutida');
       expect(sourceLabel(DomainSource.user), 'Usuária');
       expect(sourceLabel(DomainSource.imported), 'Importada');
-      expect(sourceLabel(DomainSource.api), 'API');
       expect(
         matchTypeLabel(DomainMatchType.subdomain),
         'Domínio e subdomínios',

@@ -544,7 +544,7 @@
           <article class="card">
             <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 13h8"/></svg></span>
             <h3>Lista inicial pronta</h3>
-            <p>Cerca de 85,5 mil domínios de propaganda e malware embutidos no APK, baseados no projeto StevenBlack/hosts — funciona offline, sem baixar nada.</p>
+            <p>Cerca de 85,5 mil domínios de propaganda e malware embutidos no APK, baseados no projeto StevenBlack/hosts. Funciona offline e pode ser atualizada manualmente em Ajustes pelo próprio app.</p>
           </article>
           <article class="card">
             <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="17" r="3"/></svg></span>
@@ -613,7 +613,8 @@
               <ul>
                 <li>Somente consultas DNS de domínios permitidos, encaminhadas ao resolvedor upstream que você escolher (padrão: Cloudflare DoH em 1.1.1.1, por HTTPS).</li>
                 <li>Domínios bloqueados são respondidos localmente com <code>NXDOMAIN</code> e não são enviados a ninguém.</li>
-                <li>Não há outras requisições de rede no MVP: nenhuma checagem de atualização, telemetria ou anúncio.</li>
+                <li>Ao tocar em "Atualizar lista" nos Ajustes, o app baixa a lista pública StevenBlack/hosts diretamente do GitHub por HTTPS; nenhum dado do usuário é enviado.</li>
+                <li>Fora isso, nenhuma outra requisição de rede: sem checagem automática de atualização, telemetria ou anúncio.</li>
               </ul>
             </div>
           </div>
@@ -635,7 +636,7 @@
         <div class="limits">
           <article class="limit">
             <h3>Filtro DNS-only</h3>
-            <p>Aplicativos com DNS próprio (DoH/DoT embutido) ou conexões diretas por IP podem contornar o filtro. Um modo de túnel completo está previsto para a v2.</p>
+            <p>Aplicativos com DNS próprio (DoH/DoT embutido) ou conexões diretas por IP podem contornar o filtro.</p>
           </article>
           <article class="limit">
             <h3>DNS Privado estrito</h3>
@@ -654,8 +655,8 @@
             <p>A lista inicial é baseada no StevenBlack/hosts (licença MIT e fontes de terceiros atribuídas; algumas com restrição não comercial). O crédito e as licenças acompanham o app.</p>
           </article>
           <article class="limit">
-            <h3>Atualização remota (v2)</h3>
-            <p>A sincronização com API de domínios está planejada para a versão 2: será opcional, com verificação de integridade e rollback offline-first.</p>
+            <h3>Atualização da lista</h3>
+            <p>Em Ajustes, o botão "Atualizar lista (StevenBlack)" baixa a versão mais recente do StevenBlack/hosts por HTTPS, valida o conteúdo e aplica na hora, mantendo regras e exceções do usuário.</p>
           </article>
         </div>
       </section>

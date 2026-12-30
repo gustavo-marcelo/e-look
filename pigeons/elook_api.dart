@@ -23,7 +23,7 @@ enum DnsAction { blocked, allowed, error }
 enum DomainMatchType { exact, subdomain, wildcard }
 
 /// Origem de uma regra de domínio.
-enum DomainSource { builtin, api, user, imported }
+enum DomainSource { builtin, user, imported }
 
 /// Protocolo usado para encaminhar consultas permitidas.
 enum UpstreamType { doh, dot, udp }
@@ -174,8 +174,6 @@ class AppSettingsDto {
     required this.maxLogEntries,
     required this.autoStartOnBoot,
     required this.batteryOptimizationExempt,
-    required this.apiSyncEnabled,
-    this.apiEndpoint,
   });
 
   UpstreamType upstreamType;
@@ -185,8 +183,24 @@ class AppSettingsDto {
   int maxLogEntries;
   bool autoStartOnBoot;
   bool batteryOptimizationExempt;
-  bool apiSyncEnabled;
-  String? apiEndpoint;
+}
+
+/// Informações da lista de bloqueios ativa no banco local.
+class BlocklistInfo {
+  BlocklistInfo({
+    required this.domains,
+    required this.source,
+    this.updatedAtMs,
+  });
+
+  /// Quantidade de domínios bloqueados da lista base (embutida ou atualizada).
+  int domains;
+
+  /// `embedded` (lista do APK) ou `online` (atualizada pelo StevenBlack).
+  String source;
+
+  /// Momento da última atualização online, se houver.
+  int? updatedAtMs;
 }
 
 @HostApi()
@@ -244,6 +258,15 @@ abstract class ElookHostApi {
   /// Importa domínios em formato `hosts`; retorna a quantidade importada.
   @async
   int importHosts(String content);
+
+  /// Informações da lista de bloqueios ativa (embutida ou atualizada online).
+  @async
+  BlocklistInfo getBlocklistInfo();
+
+  /// Baixa a lista atual do StevenBlack/hosts por HTTPS e substitui as regras
+  /// da lista base no banco local, aplicando a mudança sem reiniciar a VPN.
+  @async
+  BlocklistInfo updateBlocklist();
 
   /// Abre o seletor de arquivos do Android (SAF) e devolve o conteúdo textual
   /// do arquivo escolhido, ou `null` se o usuário cancelar.

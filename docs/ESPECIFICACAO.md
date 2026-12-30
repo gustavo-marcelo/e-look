@@ -18,7 +18,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | App assinado como sistema / root (`iptables`, `dnsmasq`) | Sim, mas exige root ou ROM customizada | Fora de escopo para distribuição na Google Play. |
 | **`VpnService` local com servidor DNS na interface TUN** | **Sim** | É o mecanismo oficial e suportado; permite fornecer DNS ao sistema inteiro e inspecionar/alterar respostas. |
 
-**Decisão arquitetural (MVP):** usar `VpnService` em modo **DNS-only** (túnel com rota apenas para o endereço do nosso servidor DNS virtual), sem proxy de todo o tráfego IP. Isso dá cobertura global de DNS com baixo consumo de bateria e sem necessidade de implementar uma pilha TCP/IP completa.
+**Decisão arquitetural:** usar `VpnService` em modo **DNS-only** (túnel com rota apenas para o endereço do nosso servidor DNS virtual), sem proxy de todo o tráfego IP. Isso dá cobertura global de DNS com baixo consumo de bateria e sem necessidade de implementar uma pilha TCP/IP completa.
 
 ### 1.1 Como funciona na prática
 
@@ -37,7 +37,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 
 ### 1.2 Limitações conhecidas (declaração explícita)
 
-- **Apps com DNS próprio embutido** (DoH/DoT para `1.1.1.1`, `8.8.8.8`, `dns.google`, ou conexões diretas por IP) **não passam** pelo DNS do sistema e, portanto, não são filtrados no MVP. Mitigação futura: modo túnel completo (v2) com bloqueio de endpoints DoH/DoT conhecidos.
+- **Apps com DNS próprio embutido** (DoH/DoT para `1.1.1.1`, `8.8.8.8`, `dns.google`, ou conexões diretas por IP) **não passam** pelo DNS do sistema e, portanto, não são filtrados pelo e-look.
 - **"DNS Privado" do Android em modo estrito** (definido em Configurações → Rede e Internet → DNS Privado → *Hostname do provedor*) pode redirecionar as consultas antes da interface VPN. O app deve detectar/avisar e orientar a manter "Desligado" ou "Automático".
 - **Atribuição de app por UID** nem sempre é possível em todas as versões/ROMs (ver §5.3). Quando não identificável, o log exibe "App não identificado" sem inventar dado.
 - **Cache DNS do sistema**: após ativar ou alterar a lista, some consultas podem demorar alguns segundos a refletir o bloqueio por causa do cache do `netd`/apps; TTL baixo nas respostas `NXDOMAIN` minimiza o efeito.
@@ -49,7 +49,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 
 - Usuário Android que deseja reduzir anúncios e rastreamento em apps e navegadores sem root.
 - Usuário que quer **transparência**: ver quais domínios seus apps estão consultando.
-- Usuário que quer gerenciar sua própria lista de bloqueio (além da lista embutida e, no futuro, da API).
+- Usuário que quer gerenciar sua própria lista de bloqueio (além da lista embutida, com atualização manual pelo StevenBlack/hosts).
 
 ### Histórias de usuário
 
@@ -62,7 +62,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | US-05 | Como usuário, quero abrir a aba **Sites bloqueados** para consultar, pesquisar, ativar/desativar e adicionar domínios manualmente. |
 | US-06 | Como usuário, quero continuar protegido mesmo com o app fechado e após reiniciar o celular (opção configurável). |
 | US-07 | Como usuário, quero escolher o resolvedor DNS upstream (padrão: DoH/DoT confiável; customizável). |
-| US-08 | Como usuário (v2), quero receber atualizações automáticas da lista de domínios a partir da API do e-look. |
+| US-08 | Como usuário, quero atualizar manualmente a lista de bloqueios em Ajustes baixando a versão mais recente do StevenBlack/hosts. |
 
 ---
 
@@ -113,15 +113,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | RF-24 | Avisar quando o "DNS Privado" do sistema estiver em modo estrito, explicando o conflito e como resolver. |
 | RF-25 | Solicitar isenção de otimização de bateria (Doze) para manter o serviço estável, com explicação ao usuário. |
 | RF-26 | Interface em português (pt-BR), com estados claros de carregamento, erro e permissão negada. |
-
-### 3.5 Integração com API (versão 2 — escopo futuro, não implementar no MVP)
-
-| RF | Descrição |
-| --- | --- |
-| RF-27 | Sincronizar lista de domínios a partir de endpoint HTTPS configurável, com `ETag`/`If-None-Match` e atualização incremental (`delta` por versão). |
-| RF-28 | Validar integridade/assinatura da resposta (ex.: Ed25519) e fazer troca atômica da lista; em caso de falha, manter a última lista válida (offline-first). |
-| RF-29 | Política de sincronização: somente Wi-Fi, manual e/ou periódica via `WorkManager`; configurável. |
-| RF-30 | Tela de status da API: última sincronização, versão da lista, quantidade de domínios, erro e botão "Atualizar agora". |
+| RF-27 | Atualização manual da lista base em Ajustes: baixar StevenBlack/hosts por HTTPS, validar tamanho/mínimo de domínios, substituir as regras da lista base em transação e recarregar o filtro sem reiniciar a VPN, preservando regras do usuário/importadas e exceções. |
 
 ---
 
@@ -131,8 +123,8 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | --- | --- |
 | **Desempenho** | Latência adicional de resolução < 20 ms (mediana) para domínios permitidos; bloqueio local < 5 ms. Não bloquear a UI thread nem o loop da TUN. |
 | **Consumo** | Serviço em foreground leve; sem polling ativo; uso de memória alvo < 60 MB; sem wakelocks desnecessários. |
-| **Privacidade** | Logs armazenados **apenas localmente** em diretório privado do app; nenhum domínio ou dado de uso enviado a terceiros sem consentimento explícito; sem telemetria no MVP; política de privacidade clara. |
-| **Segurança** | Comunicação com API/DoH/DoT exclusivamente HTTPS/TLS; validação de certificados; assinatura da lista na v2; nenhum dado sensível em logs do sistema (`logcat`). |
+| **Privacidade** | Logs armazenados **apenas localmente** em diretório privado do app; nenhum domínio ou dado de uso enviado a terceiros sem consentimento explícito; sem telemetria; política de privacidade clara. |
+| **Segurança** | Comunicação com upstream DoH/DoT e atualização da lista exclusivamente HTTPS/TLS; validação de certificados; nenhum dado sensível em logs do sistema (`logcat`). |
 | **Confiabilidade** | Sobreviver a troca Wi-Fi ↔ dados móveis, modo avião, bloqueio de tela e reinício; restauração correta do DNS ao parar; sem crash em pacotes DNS malformados ou truncados. |
 | **Compatibilidade** | Android 12 (API 31) ou superior; target SDK mais recente estável (API 36+); testado em AOSP e OEMs (Samsung, Xiaomi/MIUI, Motorola). |
 | **Acessibilidade** | Contraste adequado, textos escaláveis (sp), content-descriptions, suporte a TalkBack. |
@@ -165,7 +157,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 
 **Por que o banco fica no nativo (Room)?** O `VpnService` continua rodando mesmo quando a UI Flutter não está aberta; ele precisa ler a lista de bloqueio e gravar o log com baixa latência sem depender do engine Flutter. A UI acessa os mesmos dados via Pigeon/EventChannel.
 
-**Por que DNS-only em vez de túnel completo?** Com rota restrita ao IP do DNS virtual, não é preciso reescrever/encaminhar todo o tráfego TCP/UDP do dispositivo: menos código, menos superfície de bug, menor consumo de bateria e menor risco de quebra de conexões. O custo é não capturar apps que usam DoH/DoT próprio (documentado em §1.2; endereçável na v2).
+**Por que DNS-only em vez de túnel completo?** Com rota restrita ao IP do DNS virtual, não é preciso reescrever/encaminhar todo o tráfego TCP/UDP do dispositivo: menos código, menos superfície de bug, menor consumo de bateria e menor risco de quebra de conexões. O custo é não capturar apps que usam DoH/DoT próprio (documentado em §1.2).
 
 ### 5.2 Modelo de dados
 
@@ -176,7 +168,7 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | `domain` | String (index, unique) | Domínio normalizado (lowercase, IDNA), ex.: `doubleclick.net` |
 | `matchType` | Enum | `EXACT`, `SUBDOMAIN` (cobre `*.domain`), `WILDCARD` |
 | `category` | Enum/String | `ADS`, `TRACKING`, `TELEMETRY`, `MALWARE`, `CUSTOM` |
-| `source` | Enum | `BUILTIN`, `API`, `USER`, `IMPORTED` |
+| `source` | Enum | `BUILTIN`, `USER`, `IMPORTED` |
 | `isAllowed` | Boolean | `false` = bloqueia; `true` = exceção/allowlist |
 | `enabled` | Boolean | Regra ativa |
 | `createdAt` / `updatedAt` | Long (epoch ms) | Auditoria |
@@ -196,7 +188,6 @@ O pedido "alterar o DNS do dispositivo" precisa ser traduzido para o que o Andro
 | `latencyMs` | Int | Tempo de resposta |
 | `detail` | String? | Motivo de erro / informação adicional |
 
-**`SyncState` (v2)** — `lastSyncAt`, `listVersion`, `etag`, `status`, `lastError`.
 
 ### 5.3 Atribuição da consulta ao aplicativo (UID)
 
@@ -209,34 +200,6 @@ O pacote recebido na TUN contém apenas endereços IP e portas, não UIDs. Estra
 
 > A atribuição é "melhor esforço" e deve ser testada em cada API alvo durante a Fase 2.
 
-### 5.4 Contrato da API de lista (v2)
-
-```
-GET /v1/domains
-Headers: If-None-Match: "<etag>"
-200 OK
-{
-  "version": 42,
-  "etag": "v42-abc123",
-  "updatedAt": "2027-03-01T12:00:00Z",
-  "domains": [
-    { "domain": "doubleclick.net", "matchType": "SUBDOMAIN", "category": "ADS" }
-  ]
-}
-304 Not Modified
-
-GET /v1/domains/delta?since=41
-{
-  "version": 42,
-  "added": [ ... ],
-  "removed": [ "antigo.exemplo.com" ]
-}
-
-Header opcional: X-Signature (Ed25519 sobre o corpo canônico)
-```
-
-Regras: endpoint configurável em Configurações (desabilitado no MVP), HTTPS obrigatório, validação de esquema/tamanho antes de aplicar,troca atômica em transação Room, rollback automático se a lista ficar vazia ou inválida.
-
 ---
 
 ## 6. Permissões e declarações Android
@@ -245,7 +208,7 @@ Regras: endpoint configurável em Configurações (desabilitado no MVP), HTTPS o
 | --- | --- |
 | `<service>` com `android.permission.BIND_VPN_SERVICE` + intent-filter `android.net.VpnService` | Registro do serviço VPN |
 | `VpnService.prepare()` | Consentimento do usuário (não é permissão runtime) |
-| `android.permission.INTERNET` | Upstream DNS e API v2 |
+| `android.permission.INTERNET` | Upstream DNS e atualização da lista StevenBlack/hosts |
 | `android.permission.ACCESS_NETWORK_STATE` | Detectar estado da rede / DNS privado |
 | `android.permission.POST_NOTIFICATIONS` (API 33+) | Notificação persistente do serviço |
 | `android.permission.FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | Serviço em foreground (API 34+ exige tipo declarado: `specialUse` com subtipo `vpn_dns_filter`, justificável na Play Console) |
@@ -258,7 +221,7 @@ O app deve incluir `android:usesCleartextTraffic="false"`, declaração de uso d
 
 ---
 
-## 7. Critérios de aceite (MVP)
+## 7. Critérios de aceite
 
 1. **AC-01** — Primeiro acesso mostra uma explicação clara e, ao tocar em "Ativar proteção", abre o diálogo de consentimento VPN do Android. Após aceitar, a notificação persistente aparece e o status muda para "Protegido".
 2. **AC-02** — Com a proteção ativa, `nslookup` / navegador / app consultando um domínio da lista embutida recebe falha de resolução (`NXDOMAIN`), exibindo "site não encontrado" como se o domínio não existisse.

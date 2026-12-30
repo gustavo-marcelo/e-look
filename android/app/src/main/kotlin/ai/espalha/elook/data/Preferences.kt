@@ -32,14 +32,11 @@ class Preferences(context: Context) {
     val autoStartOnBoot: Boolean
         get() = prefs.getBoolean(KEY_AUTO_START, false)
 
-    val apiSyncEnabled: Boolean
-        get() = prefs.getBoolean(KEY_API_SYNC, false)
-
-    val apiEndpoint: String?
-        get() = prefs.getString(KEY_API_ENDPOINT, null)
-
     val builtinListVersion: String?
         get() = prefs.getString(KEY_BUILTIN_VERSION, null)
+
+    val blocklistUpdatedAtMs: Long?
+        get() = prefs.getLong(KEY_BLOCKLIST_UPDATED_AT, 0L).takeIf { it > 0L }
 
     val lastLogPruneMs: Long
         get() = prefs.getLong(KEY_LAST_PRUNE_MS, 0L)
@@ -56,8 +53,6 @@ class Preferences(context: Context) {
         maxLogEntries = maxLogEntries.toLong(),
         autoStartOnBoot = autoStartOnBoot,
         batteryOptimizationExempt = false, // preenchido pelo bridge via PowerManager
-        apiSyncEnabled = apiSyncEnabled,
-        apiEndpoint = apiEndpoint,
     )
 
     fun save(settings: AppSettingsDto) {
@@ -72,13 +67,15 @@ class Preferences(context: Context) {
             .putInt(KEY_RETENTION_DAYS, settings.logRetentionDays.toInt().coerceIn(1, 30))
             .putInt(KEY_MAX_LOG_ENTRIES, settings.maxLogEntries.toInt().coerceIn(100, 50_000))
             .putBoolean(KEY_AUTO_START, settings.autoStartOnBoot)
-            .putBoolean(KEY_API_SYNC, settings.apiSyncEnabled)
-            .putString(KEY_API_ENDPOINT, settings.apiEndpoint)
             .apply()
     }
 
     fun setBuiltinListVersion(version: String) {
         prefs.edit().putString(KEY_BUILTIN_VERSION, version).apply()
+    }
+
+    fun setBlocklistUpdatedAtMs(timestampMs: Long) {
+        prefs.edit().putLong(KEY_BLOCKLIST_UPDATED_AT, timestampMs).apply()
     }
 
     fun setLastLogPruneMs(timestampMs: Long) {
@@ -92,9 +89,8 @@ class Preferences(context: Context) {
         private const val KEY_RETENTION_DAYS = "log_retention_days"
         private const val KEY_MAX_LOG_ENTRIES = "max_log_entries"
         private const val KEY_AUTO_START = "auto_start_on_boot"
-        private const val KEY_API_SYNC = "api_sync_enabled"
-        private const val KEY_API_ENDPOINT = "api_endpoint"
         private const val KEY_BUILTIN_VERSION = "builtin_list_version"
+        private const val KEY_BLOCKLIST_UPDATED_AT = "blocklist_updated_at_ms"
         private const val KEY_LAST_PRUNE_MS = "last_log_prune_ms"
     }
 }

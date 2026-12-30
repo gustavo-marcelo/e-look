@@ -33,7 +33,7 @@ Nesse encaminhamento, o resolvedor escolhido recebe o nome do domínio consultad
 
 Consultas a domínios bloqueados são respondidas localmente com `NXDOMAIN` e **não são enviadas** a nenhum resolvedor.
 
-O aplicativo **não faz outras requisições de rede**: não há verificação de atualização, telemetria ou anúncios. A sincronização com uma API de domínios está prevista apenas para uma versão futura (v2), será opcional e desligada por padrão.
+Além do encaminhamento de DNS, o app só faz outra requisição de rede quando você toca em **"Atualizar lista (StevenBlack)"** nos Ajustes: ele baixa a lista pública StevenBlack/hosts diretamente do GitHub por HTTPS. Nenhum dado do usuário é enviado nessa requisição. Não há verificação automática de atualização, telemetria ou anúncios.
 
 ## 4. Permissões e por que são usadas
 

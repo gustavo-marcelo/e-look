@@ -2,6 +2,7 @@ package ai.espalha.elook.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import ai.espalha.elook.BlocklistInfo
 import ai.espalha.elook.DomainPage
 import ai.espalha.elook.DomainQuery
 import ai.espalha.elook.DomainRuleDto
@@ -26,6 +27,7 @@ object ElookRepository {
     const val SOURCE_API = "API"
     const val SOURCE_USER = "USER"
     const val SOURCE_IMPORTED = "IMPORTED"
+    private const val REMOTE_VERSION_PREFIX = "remote:"
 
     private lateinit var appContext: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -59,7 +61,11 @@ object ElookRepository {
 
     /// Carrega a lista StevenBlack embutida na primeira execução ou quando a versão muda.
     suspend fun ensureBuiltinSeeded() = seedMutex.withLock {
-        if (prefs().builtinListVersion == BlocklistImporter.BUILTIN_VERSION) {
+        val currentVersion = prefs().builtinListVersion
+        if (
+            currentVersion == BlocklistImporter.BUILTIN_VERSION ||
+            currentVersion?.startsWith(REMOTE_VERSION_PREFIX) == true
+        ) {
             seeded = true
             return@withLock
         }
@@ -212,6 +218,61 @@ object ElookRepository {
                 p.setLastLogPruneMs(now)
             }
         }
+    }
+
+    /// Informações da lista base ativa (embutida no APK ou atualizada online).
+    suspend fun blocklistInfo(): BlocklistInfo {
+        ensureBuiltinSeeded()
+        val count = withContext(Dispatchers.IO) { db().domainRules().countBySource(SOURCE_BUILTIN) }
+        val p = prefs()
+        val remote = p.builtinListVersion?.startsWith(REMOTE_VERSION_PREFIX) == true
+        return BlocklistInfo(
+            domains = count.toLong(),
+            source = if (remote) "online" else "embedded",
+            updatedAtMs = p.blocklistUpdatedAtMs,
+        )
+    }
+
+    /// Baixa a lista mais recente do StevenBlack/hosts por HTTPS, valida e
+    /// substitui as regras da lista base de forma transacional. Regras do
+    /// usuário/importadas e exceções são preservadas; o filtro em memória é
+    /// recarregado em seguida (efeito imediato sem reiniciar a VPN).
+    suspend fun updateBuiltinBlocklist(): BlocklistInfo {
+        ensureBuiltinSeeded()
+        val domains = withContext(Dispatchers.IO) {
+            BlocklistUpdater.validateAndParse(BlocklistUpdater.fetchHosts())
+        }
+        val now = System.currentTimeMillis()
+        withContext(Dispatchers.IO) {
+            db().withTransaction {
+                db().domainRules().deleteBySource(SOURCE_BUILTIN)
+                for (chunk in domains.chunked(2000)) {
+                    db().domainRules().insertAll(
+                        chunk.map {
+                            DomainRuleEntity(
+                                domain = it,
+                                matchType = "SUBDOMAIN",
+                                category = "stevenblack",
+                                source = SOURCE_BUILTIN,
+                                isAllowed = false,
+                                enabled = true,
+                                createdAtMs = now,
+                                updatedAtMs = now,
+                            )
+                        },
+                    )
+                }
+            }
+            val p = prefs()
+            p.setBuiltinListVersion("$REMOTE_VERSION_PREFIX$now")
+            p.setBlocklistUpdatedAtMs(now)
+        }
+        notifyRulesChanged()
+        return BlocklistInfo(
+            domains = domains.size.toLong(),
+            source = "online",
+            updatedAtMs = now,
+        )
     }
 
     suspend fun queryLogs(filter: LogFilter): List<DnsLogEntity> = withContext(Dispatchers.IO) {

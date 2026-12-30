@@ -456,9 +456,8 @@ enum class DomainMatchType(val raw: Int) {
 /** Origem de uma regra de domínio. */
 enum class DomainSource(val raw: Int) {
   BUILTIN(0),
-  API(1),
-  USER(2),
-  IMPORTED(3);
+  USER(1),
+  IMPORTED(2);
 
   companion object {
     private val pigeonValues = values()
@@ -915,9 +914,7 @@ data class AppSettingsDto (
   val logRetentionDays: Long,
   val maxLogEntries: Long,
   val autoStartOnBoot: Boolean,
-  val batteryOptimizationExempt: Boolean,
-  val apiSyncEnabled: Boolean,
-  val apiEndpoint: String? = null
+  val batteryOptimizationExempt: Boolean
 )
  {
   companion object {
@@ -929,9 +926,7 @@ data class AppSettingsDto (
       val maxLogEntries = pigeonVar_list[4] as Long
       val autoStartOnBoot = pigeonVar_list[5] as Boolean
       val batteryOptimizationExempt = pigeonVar_list[6] as Boolean
-      val apiSyncEnabled = pigeonVar_list[7] as Boolean
-      val apiEndpoint = pigeonVar_list[8] as String?
-      return AppSettingsDto(upstreamType, upstreamEndpoint, logAllowedQueries, logRetentionDays, maxLogEntries, autoStartOnBoot, batteryOptimizationExempt, apiSyncEnabled, apiEndpoint)
+      return AppSettingsDto(upstreamType, upstreamEndpoint, logAllowedQueries, logRetentionDays, maxLogEntries, autoStartOnBoot, batteryOptimizationExempt)
     }
   }
   fun toList(): List<Any?> {
@@ -943,8 +938,6 @@ data class AppSettingsDto (
       maxLogEntries,
       autoStartOnBoot,
       batteryOptimizationExempt,
-      apiSyncEnabled,
-      apiEndpoint,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -955,7 +948,7 @@ data class AppSettingsDto (
       return true
     }
     val other = other as AppSettingsDto
-    return ElookApiPigeonUtils.deepEquals(this.upstreamType, other.upstreamType) && ElookApiPigeonUtils.deepEquals(this.upstreamEndpoint, other.upstreamEndpoint) && ElookApiPigeonUtils.deepEquals(this.logAllowedQueries, other.logAllowedQueries) && ElookApiPigeonUtils.deepEquals(this.logRetentionDays, other.logRetentionDays) && ElookApiPigeonUtils.deepEquals(this.maxLogEntries, other.maxLogEntries) && ElookApiPigeonUtils.deepEquals(this.autoStartOnBoot, other.autoStartOnBoot) && ElookApiPigeonUtils.deepEquals(this.batteryOptimizationExempt, other.batteryOptimizationExempt) && ElookApiPigeonUtils.deepEquals(this.apiSyncEnabled, other.apiSyncEnabled) && ElookApiPigeonUtils.deepEquals(this.apiEndpoint, other.apiEndpoint)
+    return ElookApiPigeonUtils.deepEquals(this.upstreamType, other.upstreamType) && ElookApiPigeonUtils.deepEquals(this.upstreamEndpoint, other.upstreamEndpoint) && ElookApiPigeonUtils.deepEquals(this.logAllowedQueries, other.logAllowedQueries) && ElookApiPigeonUtils.deepEquals(this.logRetentionDays, other.logRetentionDays) && ElookApiPigeonUtils.deepEquals(this.maxLogEntries, other.maxLogEntries) && ElookApiPigeonUtils.deepEquals(this.autoStartOnBoot, other.autoStartOnBoot) && ElookApiPigeonUtils.deepEquals(this.batteryOptimizationExempt, other.batteryOptimizationExempt)
   }
 
   override fun hashCode(): Int {
@@ -967,12 +960,62 @@ data class AppSettingsDto (
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.maxLogEntries)
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.autoStartOnBoot)
     result = 31 * result + ElookApiPigeonUtils.deepHash(this.batteryOptimizationExempt)
-    result = 31 * result + ElookApiPigeonUtils.deepHash(this.apiSyncEnabled)
-    result = 31 * result + ElookApiPigeonUtils.deepHash(this.apiEndpoint)
     return result
   }
   override fun toString(): String {
-    return "AppSettingsDto(upstreamType=$upstreamType, upstreamEndpoint=$upstreamEndpoint, logAllowedQueries=$logAllowedQueries, logRetentionDays=$logRetentionDays, maxLogEntries=$maxLogEntries, autoStartOnBoot=$autoStartOnBoot, batteryOptimizationExempt=$batteryOptimizationExempt, apiSyncEnabled=$apiSyncEnabled, apiEndpoint=$apiEndpoint)"
+    return "AppSettingsDto(upstreamType=$upstreamType, upstreamEndpoint=$upstreamEndpoint, logAllowedQueries=$logAllowedQueries, logRetentionDays=$logRetentionDays, maxLogEntries=$maxLogEntries, autoStartOnBoot=$autoStartOnBoot, batteryOptimizationExempt=$batteryOptimizationExempt)"
+  }
+}
+
+/**
+ * Informações da lista de bloqueios ativa no banco local.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class BlocklistInfo (
+  /** Quantidade de domínios bloqueados da lista base (embutida ou atualizada). */
+  val domains: Long,
+  /** `embedded` (lista do APK) ou `online` (atualizada pelo StevenBlack). */
+  val source: String,
+  /** Momento da última atualização online, se houver. */
+  val updatedAtMs: Long? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): BlocklistInfo {
+      val domains = pigeonVar_list[0] as Long
+      val source = pigeonVar_list[1] as String
+      val updatedAtMs = pigeonVar_list[2] as Long?
+      return BlocklistInfo(domains, source, updatedAtMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      domains,
+      source,
+      updatedAtMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as BlocklistInfo
+    return ElookApiPigeonUtils.deepEquals(this.domains, other.domains) && ElookApiPigeonUtils.deepEquals(this.source, other.source) && ElookApiPigeonUtils.deepEquals(this.updatedAtMs, other.updatedAtMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.domains)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.source)
+    result = 31 * result + ElookApiPigeonUtils.deepHash(this.updatedAtMs)
+    return result
+  }
+  override fun toString(): String {
+    return "BlocklistInfo(domains=$domains, source=$source, updatedAtMs=$updatedAtMs)"
   }
 }
 private open class ElookApiPigeonCodec : StandardMessageCodec() {
@@ -1043,6 +1086,11 @@ private open class ElookApiPigeonCodec : StandardMessageCodec() {
           AppSettingsDto.fromList(it)
         }
       }
+      142.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          BlocklistInfo.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -1100,6 +1148,10 @@ private open class ElookApiPigeonCodec : StandardMessageCodec() {
         stream.write(141)
         writeValue(stream, value.toList())
       }
+      is BlocklistInfo -> {
+        stream.write(142)
+        writeValue(stream, value.toList())
+      }
       else -> super.writeValue(stream, value)
     }
   }
@@ -1135,6 +1187,13 @@ interface ElookHostApi {
   suspend fun setDomainEnabled(id: Long, enabled: Boolean)
   /** Importa domínios em formato `hosts`; retorna a quantidade importada. */
   suspend fun importHosts(content: String): Long
+  /** Informações da lista de bloqueios ativa (embutida ou atualizada online). */
+  suspend fun getBlocklistInfo(): BlocklistInfo
+  /**
+   * Baixa a lista atual do StevenBlack/hosts por HTTPS e substitui as regras
+   * da lista base no banco local, aplicando a mudança sem reiniciar a VPN.
+   */
+  suspend fun updateBlocklist(): BlocklistInfo
   /**
    * Abre o seletor de arquivos do Android (SAF) e devolve o conteúdo textual
    * do arquivo escolhido, ou `null` se o usuário cancelar.
@@ -1382,6 +1441,40 @@ interface ElookHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.importHosts(contentArg))
+              } catch (exception: Throwable) {
+                ElookApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.e_look.ElookHostApi.getBlocklistInfo$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.getBlocklistInfo())
+              } catch (exception: Throwable) {
+                ElookApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.e_look.ElookHostApi.updateBlocklist$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.updateBlocklist())
               } catch (exception: Throwable) {
                 ElookApiPigeonUtils.wrapError(exception)
               }

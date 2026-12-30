@@ -31,6 +31,11 @@ class FakeElookApi extends ElookHostApi {
   String? pickedFileContent;
   String? lastAddedDomain;
   String? lastAddedCategory;
+  BlocklistInfo blocklistInfo = BlocklistInfo(
+    domains: 85522,
+    source: 'embedded',
+  );
+  bool blocklistUpdateFails = false;
 
   int _nextRuleId = 1;
   int _nextLogId = 1;
@@ -314,6 +319,26 @@ class FakeElookApi extends ElookHostApi {
   }
 
   @override
+  Future<BlocklistInfo> getBlocklistInfo() async => blocklistInfo;
+
+  @override
+  Future<BlocklistInfo> updateBlocklist() async {
+    calls.add('updateBlocklist');
+    if (blocklistUpdateFails) {
+      throw PlatformException(
+        code: 'BLOCKLIST_UPDATE_FAILED',
+        message: 'Sem conexão com a internet',
+      );
+    }
+    blocklistInfo = BlocklistInfo(
+      domains: 85523,
+      source: 'online',
+      updatedAtMs: 1767100000000,
+    );
+    return blocklistInfo;
+  }
+
+  @override
   Future<bool> requestNotificationPermission() async {
     calls.add('requestNotificationPermission');
     return notificationGranted;
@@ -329,8 +354,6 @@ class FakeElookApi extends ElookHostApi {
       maxLogEntries: settings.maxLogEntries,
       autoStartOnBoot: settings.autoStartOnBoot,
       batteryOptimizationExempt: batteryExempt,
-      apiSyncEnabled: settings.apiSyncEnabled,
-      apiEndpoint: settings.apiEndpoint,
     );
   }
 

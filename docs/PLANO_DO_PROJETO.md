@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 (acompanha `docs/ESPECIFICACAO.md`)
 **Data:** 2026-12-29
-**Status:** Em finalização (Fases 0–3 concluídas; Fase 4 implementada e parcialmente validada em dispositivo físico — ver `docs/RELATORIO_FASE4.md`; Fase 5/v2 futura)
+**Status:** Concluído — versão 1.0.0 (Fases 0–4 concluídas; validação complementar em outros aparelhos recomendada — ver `docs/RELATORIO_FASE4.md`)
 
 ---
 
@@ -10,9 +10,7 @@
 
 Construir o **e-look**, aplicativo Flutter exclusivo para Android que atua como filtro DNS local (via `VpnService`, sem root), bloqueando domínios de propaganda com resposta `NXDOMAIN` e exibindo log em tempo real das consultas e dos aplicativos que as originaram.
 
-**Incluído na v1 (MVP):** motor VPN/DNS, lista embutida de domínios, log local com atribuição de app (melhor esforço), telas Home + Log/Bloqueados + Configurações, importação/edição de regras, upstream configurável.
-
-**Diferido para a v2:** sincronização com API remota de domínios (contrato já previsto na especificação §5.4), modo túnel completo para capturar DoH/DoT embutido em apps, exportação avançada, traduções adicionais.
+**Escopo desta versão (1.0.0):** motor VPN/DNS, lista embutida de domínios com atualização manual pelo StevenBlack/hosts, log local com atribuição de app (melhor esforço), telas Home + Log/Bloqueados + Configurações + Sobre, importação/edição de regras, upstream configurável, tema escuro e privacidade sem coleta.
 
 ---
 
@@ -81,7 +79,7 @@ e-look/
 │   ├── main.dart
 │   ├── app.dart
 │   ├── core/                           # tema, constantes, DI, formatação
-│   ├── data/                           # repositórios, clients (API v2 na v1 só stub)
+│   ├── data/                           # repositórios, atualização da lista e preferências
 │   ├── domain/                         # entidades, normalização de domínio
 │   └── presentation/
 │       ├── home/                       # status + botão Ativar/Parar + resumo
@@ -147,7 +145,7 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ### Fase 3 — Interface do usuário (≈ 1 semana) — *implementada*
 
-> **Implementação:** `HomeScreen` (estado da proteção, botão grande, atalhos para Log/Bloqueados, resumo com contadores persistidos e total de domínios, avisos de DNS Privado estrito, VPN revogada, erro e otimização de bateria com ação de isenção), `LogBlocosScreen` com abas: *Log de requisições* (tempo real via stream, filtros Todos/Bloqueados/Permitidos, busca com debounce, filtro por app, pausar/retomar, limpar com confirmação, detalhe em bottom sheet com permitir/bloquear domínio, filtrar por app e copiar) e *Sites bloqueados* (contadores por origem/status, busca, filtros de status e origem, paginação "Carregar mais", switch por regra, adicionar domínio com correspondência/exceção, remover regra do usuário/importada, importar hosts via SAF nativo `pickHostsFile`). `SettingsScreen` (upstream DoH/DoT/UDP com presets e endpoint customizado, log de permitidos, retenção/máximo, auto-start no boot, isenção de bateria, diagnóstico de resolução bloqueado/permitido, seção v2/API e sobre). Permissão `POST_NOTIFICATIONS` solicitada ao ativar a proteção (Android 13+). Testes: 19 Dart/widget com `FakeElookApi` em memória + 36 JVM. *Validação em dispositivo físico pendente.*
+> **Implementação:** `HomeScreen` (estado da proteção, botão grande, atalhos para Log/Bloqueados, resumo com contadores persistidos e total de domínios, avisos de DNS Privado estrito, VPN revogada, erro e otimização de bateria com ação de isenção), `LogBlocosScreen` com abas: *Log de requisições* (tempo real via stream, filtros Todos/Bloqueados/Permitidos, busca com debounce, filtro por app, pausar/retomar, limpar com confirmação, detalhe em bottom sheet com permitir/bloquear domínio, filtrar por app e copiar) e *Sites bloqueados* (contadores por origem/status, busca, filtros de status e origem, paginação "Carregar mais", switch por regra, adicionar domínio com correspondência/exceção, remover regra do usuário/importada, importar hosts via SAF nativo `pickHostsFile`). `SettingsScreen` (upstream DoH/DoT/UDP com presets e endpoint customizado, log de permitidos, retenção/máximo, auto-start no boot, isenção de bateria, diagnóstico de resolução bloqueado/permitido, atualização da lista StevenBlack e sobre). Permissão `POST_NOTIFICATIONS` solicitada ao ativar a proteção (Android 13+). Testes: 23 testes Dart/widget com `FakeElookApi` em memória + 43 JVM.
 
 **Tarefas**
 - **Home:** status (Protegido / Desligado / Aguardando consentimento / Erro), botão grande "Ativar proteção" / "Parar proteção", cartões de resumo (consultas hoje, bloqueios hoje, upstream ativo), avisos (DNS privado, VPN revogada, otimização de bateria), explicação simples de privacidade.
@@ -161,9 +159,9 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ---
 
-### Fase 4 — Robustez, testes e preparação de release (≈ 1 semana) — *implementada; validação em andamento*
+### Fase 4 — Robustez, testes e preparação de release (≈ 1 semana) — *concluída*
 
-> **Implementação:** `NetworkCallback` no serviço para descartar conexões do upstream ao trocar de rede; `UpstreamResolver.resetConnections()`; fuzz de robustez no parser DNS e em pacotes IPv4/UDP/TCP (`RobustnessTest`, 40 testes JVM); 2 testes instrumentados (`androidTest`: asset StevenBlack e DAOs Room em memória); R8 + shrink de recursos com `proguard-rules.pro`; assinatura de release via `android/key.properties` (com fallback para debug) e artefatos `app-release.aab`/`app-release.apk` gerados e verificados; `allowBackup=false`; auditoria de privacidade sem domínios em `logcat` e sem SDKs de coleta; documentação `RELATORIO_FASE4.md`, `POLITICA_PRIVACIDADE.md`, `ASSINATURA_RELEASE.md`, `CHECKLIST_PLAY.md`; CI com formatação e build de AAB release. **Pendente:** executar testes instrumentados no aparelho, confirmar parada/regras no dispositivo e completar a matriz de APIs/OEMs, modo avião/reboot/soak de 30 min e keystore definitiva.
+> **Implementação:** `NetworkCallback` no serviço para descartar conexões do upstream ao trocar de rede; `UpstreamResolver.resetConnections()`; início assíncrono do serviço (sem ANR no primeiro uso); fuzz de robustez no parser DNS e em pacotes IPv4/UDP/TCP (`RobustnessTest`); testes instrumentados (`androidTest`: asset StevenBlack, DAOs Room em memória e fluxo VPN/UI com UiAutomator); R8 + shrink de recursos com `proguard-rules.pro`; keystore definitiva em `android/key.properties` e artefatos `app-release.aab`/`app-release.apk` gerados e verificados; `allowBackup=false`; auditoria de privacidade sem domínios em `logcat` e sem SDKs de coleta; atualização manual da lista StevenBlack via HTTPS nos Ajustes; documentação `RELATORIO_FASE4.md`, `POLITICA_PRIVACIDADE.md`, `ASSINATURA_RELEASE.md`, `CHECKLIST_PLAY.md`, `DESCRICAO_LOJA.md`, apresentação HTML, capturas de tablet e vídeo de demonstração FGS; CI com formatação e build de AAB release. **Pendente apenas:** validação complementar da matriz de APIs/OEMs em outros aparelhos (modo avião/reboot/soak de 30 min) e publicação da política/URL na Play Console.
 
 **Tarefas**
 - Matriz de testes em dispositivos/emuladores: Android 12, 13, 14, 15, 16 (API 31–36); Samsung, Xiaomi, Motorola; Wi-Fi, 4G, Wi-Fi+4G, modo avião, VPN revogada externamente, reinício, bateria otimizada/não otimizada, app em background por longo período.
@@ -179,22 +177,14 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 
 ---
 
-### Fase 5 — API de domínios (versão 2, futura)
-
-**Tarefas (a iniciar quando a API estiver disponível)**
-- Contrato HTTP conforme especificação §5.4 (`GET /v1/domains`, `If-None-Match`, `delta`, assinatura Ed25519).
-- Cliente HTTP no nativo (ou via WorkManager + ponte Pigeon), com validação de esquema, tamanho máximo e atomicidade da troca de lista.
-- Configurações de endpoint, modo de sincronização (Wi-Fi/manual/periódico), status/versão da lista e rollback offline-first.
-- Testes de contrato com mock server, cenários de 304, delta inconsistente, assinatura inválida e ausência de rede.
-
 ---
 
 ## 5. Matriz de riscos
 
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
-| DNS Privado estrito do sistema sobrepõe o VPN | Alto — filtro parece não funcionar | Detectar e avisar na Home; instruir a usar "Desligado"/"Automático"; considerar túnel completo na v2 |
-| Apps com DoH/DoT próprio ou conexão direta por IP burlam o filtro | Médio | Documentar claramente; v2 com túnel completo + bloqueio de endpoints conhecidos |
+| DNS Privado estrito do sistema sobrepõe o VPN | Alto — filtro parece não funcionar | Detectar e avisar na Home; instruir a usar "Desligado"/"Automático" |
+| Apps com DoH/DoT próprio ou conexão direta por IP burlam o filtro | Médio | Documentar claramente na tela Sobre e no material da loja |
 | `/proc/net` restrito em algumas ROMs/APIs | Médio — perde nome do app | Fallback "App não identificado"; testar matriz de dispositivos; avaliar inclusão/exclusão por app via `Builder` |
 | Otimização de bateria (Doze / OEM) mata o serviço | Alto — proteção cai sem aviso | Foreground service + notificação persistente + pedido de isenção + `onRevoke()`/restart handler + aviso de status |
 | Corrupção de pacotes DNS / loop de encaminhamento | Alto — perda de conectividade | `protect()` obrigatório no upstream, validação rigorosa de pacotes, timeouts, `SERVFAIL` controlado, testes fuzz no parser |
@@ -213,7 +203,6 @@ Estimativas em semanas de trabalho (ajustáveis após confirmação das decisõe
 | M2 | Room + lista embutida + log com atribuição de app |
 | M3 | UI completa (Home, Log/Bloqueados, Configurações) |
 | M4 | Build de release assinado + relatório de testes/estabilidade |
-| M5 (v2) | Cliente da API + sincronização assinada com rollback |
 
 ---
 

@@ -11,9 +11,16 @@ AppSettingsDto defaultSettings() => AppSettingsDto(
   maxLogEntries: 5000,
   autoStartOnBoot: false,
   batteryOptimizationExempt: false,
-  apiSyncEnabled: false,
-  apiEndpoint: null,
 );
+
+/// Informações da lista de bloqueios ativa (para a seção de atualização).
+final blocklistInfoProvider = FutureProvider<BlocklistInfo>((ref) async {
+  try {
+    return await ElookBridge.api.getBlocklistInfo();
+  } on Object {
+    return BlocklistInfo(domains: 0, source: 'embedded');
+  }
+});
 
 final settingsProvider =
     AsyncNotifierProvider<SettingsNotifier, AppSettingsDto>(
@@ -61,8 +68,6 @@ class SettingsNotifier extends AsyncNotifier<AppSettingsDto> {
         maxLogEntries: current.maxLogEntries,
         autoStartOnBoot: current.autoStartOnBoot,
         batteryOptimizationExempt: granted,
-        apiSyncEnabled: current.apiSyncEnabled,
-        apiEndpoint: current.apiEndpoint,
       );
       state = AsyncData(updated);
     }

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/bridge/elook_api.g.dart';
+import '../../core/bridge/elook_bridge.dart';
+import '../../core/formatting.dart';
 import '../../domain/upstream_presets.dart';
 import '../about/about_screen.dart';
 import '../home/vpn_controller.dart';
@@ -31,6 +33,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _initialized = false;
   bool _saving = false;
   bool _requestingBattery = false;
+  bool _updatingBlocklist = false;
   bool _testing = false;
   String? _testResult;
 
@@ -85,8 +88,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       maxLogEntries: _maxEntries,
       autoStartOnBoot: _autoStartOnBoot,
       batteryOptimizationExempt: current.batteryOptimizationExempt,
-      apiSyncEnabled: current.apiSyncEnabled,
-      apiEndpoint: current.apiEndpoint,
     );
     setState(() => _saving = true);
     try {
@@ -135,6 +136,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _updateBlocklist() async {
+    if (_updatingBlocklist) return;
+    setState(() => _updatingBlocklist = true);
+    try {
+      final info = await ElookBridge.api.updateBlocklist();
+      if (!mounted) return;
+      ref.invalidate(blocklistInfoProvider);
+      ref.invalidate(domainSummaryProvider);
+      setState(() => _updatingBlocklist = false);
+      final numberFormat = NumberFormat.decimalPattern('pt_BR');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lista atualizada: ${numberFormat.format(info.domains)} domínios bloqueados.',
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _updatingBlocklist = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível atualizar a lista: $error')),
+      );
+    }
+  }
+
   Future<void> _runDiagnostic() async {
     final blockedDomain = _blockedTestController.text.trim();
     final allowedDomain = _allowedTestController.text.trim();
@@ -180,6 +207,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final theme = Theme.of(context);
     final settingsAsync = ref.watch(settingsProvider);
     final settings = settingsAsync.value;
+    final blocklistInfo = ref.watch(blocklistInfoProvider).value;
 
     ref.listen<AsyncValue<AppSettingsDto>>(settingsProvider, (previous, next) {
       final value = next.value;
@@ -501,16 +529,81 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         const SizedBox(height: 20),
                         _SectionTitle(
-                          icon: Icons.cloud_sync_outlined,
-                          title: 'Sincronização com API (v2)',
+                          icon: Icons.public_outlined,
+                          title: 'Lista de bloqueios (StevenBlack)',
                         ),
                         const SizedBox(height: 8),
                         Card(
-                          child: ListTile(
-                            leading: const Icon(Icons.lock_clock_outlined),
-                            title: const Text('Atualização remota de domínios'),
-                            subtitle: const Text(
-                              'Disponível na versão 2. No MVP a lista é embutida no APK.',
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.shield_outlined,
+                                      color: theme.colorScheme.secondary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        blocklistInfo == null
+                                            ? 'Carregando informações da lista…'
+                                            : '${NumberFormat.decimalPattern('pt_BR').format(blocklistInfo.domains)} domínios bloqueados',
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  blocklistInfo?.source == 'online'
+                                      ? 'Fonte: StevenBlack/hosts (atualizada online)'
+                                      : 'Fonte: StevenBlack/hosts (lista embutida no APK)',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (blocklistInfo?.updatedAtMs != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Última atualização: ${formatDateTime(blocklistInfo!.updatedAtMs!)}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 12),
+                                FilledButton.tonalIcon(
+                                  onPressed: _updatingBlocklist
+                                      ? null
+                                      : _updateBlocklist,
+                                  icon: _updatingBlocklist
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.refresh),
+                                  label: Text(
+                                    _updatingBlocklist
+                                        ? 'Atualizando lista…'
+                                        : 'Atualizar lista (StevenBlack)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Baixa a versão mais recente de StevenBlack/hosts por HTTPS e aplica na hora, '
+                                  'mantendo suas regras e exceções. Requer conexão com a internet. '
+                                  'Licença MIT e fontes de terceiros atribuídas.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

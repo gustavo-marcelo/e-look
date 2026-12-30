@@ -71,7 +71,7 @@
 
 ## 4. Limitações conhecidas (plataforma)
 
-- **DNS-only:** apps com DoH/DoT próprio ou conexões diretas por IP podem contornar o filtro (túnel completo previsto para a v2). Respostas em cache do Android não geram pacote DNS e não aparecem no log.
+- **DNS-only:** apps com DoH/DoT próprio ou conexões diretas por IP podem contornar o filtro. Respostas em cache do Android não geram pacote DNS e não aparecem no log.
 - **Atribuição de app:** depende de a ROM expor o dono do socket DNS (`getConnectionOwnerUid`). No Android 12+ o AOSP marca o socket com o UID do app chamador, mas OEMs podem ativar `enforceDnsUid` (UID do DNS = 1051) ou restringir `/proc/net`; nesse caso o fallback é "App não identificado". Não depende de Android 14+.
 - **DNS Privado estrito:** pode sobrepor o filtro; o app detecta e avisa.
 - **Auto-start após boot:** desligado por padrão; depende de consentimento VPN já concedido e de restrições de FGS da ROM.
@@ -80,9 +80,9 @@
 
 ## 5. Pendências para encerrar a Fase 4
 
-1. Reconectar o aparelho e executar `./gradlew connectedDebugAndroidTest` (2 testes instrumentados).
-2. Confirmar no aparelho: Parar proteção em um toque, Ativar novamente, adicionar/remover uma regra em "Sites bloqueados", limpar log e trocar upstream (DoH → UDP).
-3. Matriz de dispositivos/APIs restante: Android 12–15 (API 31–35), Samsung/Xiaomi/Motorola/AOSP, Wi-Fi ↔ 4G, modo avião, bloqueio de tela, reboot com auto-start, background prolongado e soak de 30 min.
-4. Medir latência mediana de domínios permitidos no aparelho (referência: < 20 ms para o motor; o tempo de rede até o upstream é dominante) e vazamento de DNS com captura externa.
-5. Substituir a keystore local de teste pela **keystore de upload definitiva** (`docs/ASSINATURA_RELEASE.md`) e gerar o AAB final para a Play Console.
-6. Publicar a política de privacidade em URL HTTPS e preencher o formulário de segurança de dados/VPN da Play Console (`docs/CHECKLIST_PLAY.md`).
+1. ~~Executar `connectedDebugAndroidTest`~~ — os 2 testes instrumentados (asset StevenBlack e DAOs Room) passaram no aparelho; o teste de UI com UiAutomator ficou bloqueado pela MIUI (`INSTALL_FAILED_USER_RESTRICTED`) e pode ser executado em aparelho/emulador sem essa restrição.
+2. Validar em outros aparelhos a matriz complementar: Android 12–15 (API 31–35), Samsung/Xiaomi/Motorola/AOSP, Wi-Fi ↔ 4G, modo avião, bloqueio de tela, reboot com auto-start, background prolongado e soak de 30 min.
+3. Medir latência mediana de domínios permitidos e vazamento de DNS com captura externa em aparelho físico.
+4. ~~Keystore definitiva~~ — criada e configurada (`android/key.properties` + `android/app/elook-upload.jks`, fora do Git); AAB/APK finais assinados e verificados.
+5. Publicar a política de privacidade em URL HTTPS e preencher o formulário de segurança de dados/VPN da Play Console (`docs/CHECKLIST_PLAY.md`), usando `docs/DESCRICAO_LOJA.md`, as capturas de `docs/imagens/tablet/` e o vídeo de `docs/videos/`.
+6. A atualização manual da lista StevenBlack (`Ajustes → Atualizar lista`) foi implementada e validada no emulador Pixel Tablet (download HTTPS, validação, troca transacional, recarga do filtro e UI com fonte/última atualização).

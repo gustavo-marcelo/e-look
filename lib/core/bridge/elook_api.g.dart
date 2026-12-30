@@ -320,7 +320,7 @@ enum DnsAction { blocked, allowed, error }
 enum DomainMatchType { exact, subdomain, wildcard }
 
 /// Origem de uma regra de domínio.
-enum DomainSource { builtin, api, user, imported }
+enum DomainSource { builtin, user, imported }
 
 /// Protocolo usado para encaminhar consultas permitidas.
 enum UpstreamType { doh, dot, udp }
@@ -880,8 +880,6 @@ class AppSettingsDto {
     required this.maxLogEntries,
     required this.autoStartOnBoot,
     required this.batteryOptimizationExempt,
-    required this.apiSyncEnabled,
-    this.apiEndpoint,
   });
 
   UpstreamType upstreamType;
@@ -898,10 +896,6 @@ class AppSettingsDto {
 
   bool batteryOptimizationExempt;
 
-  bool apiSyncEnabled;
-
-  String? apiEndpoint;
-
   List<Object?> _toList() {
     return <Object?>[
       upstreamType,
@@ -911,8 +905,6 @@ class AppSettingsDto {
       maxLogEntries,
       autoStartOnBoot,
       batteryOptimizationExempt,
-      apiSyncEnabled,
-      apiEndpoint,
     ];
   }
 
@@ -930,8 +922,6 @@ class AppSettingsDto {
       maxLogEntries: result[4]! as int,
       autoStartOnBoot: result[5]! as bool,
       batteryOptimizationExempt: result[6]! as bool,
-      apiSyncEnabled: result[7]! as bool,
-      apiEndpoint: result[8] as String?,
     );
   }
 
@@ -950,12 +940,7 @@ class AppSettingsDto {
         _deepEquals(logRetentionDays, other.logRetentionDays) &&
         _deepEquals(maxLogEntries, other.maxLogEntries) &&
         _deepEquals(autoStartOnBoot, other.autoStartOnBoot) &&
-        _deepEquals(
-          batteryOptimizationExempt,
-          other.batteryOptimizationExempt,
-        ) &&
-        _deepEquals(apiSyncEnabled, other.apiSyncEnabled) &&
-        _deepEquals(apiEndpoint, other.apiEndpoint);
+        _deepEquals(batteryOptimizationExempt, other.batteryOptimizationExempt);
   }
 
   @override
@@ -964,7 +949,65 @@ class AppSettingsDto {
 
   @override
   String toString() {
-    return 'AppSettingsDto(upstreamType: $upstreamType, upstreamEndpoint: $upstreamEndpoint, logAllowedQueries: $logAllowedQueries, logRetentionDays: $logRetentionDays, maxLogEntries: $maxLogEntries, autoStartOnBoot: $autoStartOnBoot, batteryOptimizationExempt: $batteryOptimizationExempt, apiSyncEnabled: $apiSyncEnabled, apiEndpoint: $apiEndpoint)';
+    return 'AppSettingsDto(upstreamType: $upstreamType, upstreamEndpoint: $upstreamEndpoint, logAllowedQueries: $logAllowedQueries, logRetentionDays: $logRetentionDays, maxLogEntries: $maxLogEntries, autoStartOnBoot: $autoStartOnBoot, batteryOptimizationExempt: $batteryOptimizationExempt)';
+  }
+}
+
+/// Informações da lista de bloqueios ativa no banco local.
+class BlocklistInfo {
+  BlocklistInfo({
+    required this.domains,
+    required this.source,
+    this.updatedAtMs,
+  });
+
+  /// Quantidade de domínios bloqueados da lista base (embutida ou atualizada).
+  int domains;
+
+  /// `embedded` (lista do APK) ou `online` (atualizada pelo StevenBlack).
+  String source;
+
+  /// Momento da última atualização online, se houver.
+  int? updatedAtMs;
+
+  List<Object?> _toList() {
+    return <Object?>[domains, source, updatedAtMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static BlocklistInfo decode(Object result) {
+    result as List<Object?>;
+    return BlocklistInfo(
+      domains: result[0]! as int,
+      source: result[1]! as String,
+      updatedAtMs: result[2] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BlocklistInfo || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(domains, other.domains) &&
+        _deepEquals(source, other.source) &&
+        _deepEquals(updatedAtMs, other.updatedAtMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'BlocklistInfo(domains: $domains, source: $source, updatedAtMs: $updatedAtMs)';
   }
 }
 
@@ -1014,6 +1057,9 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is AppSettingsDto) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
+    } else if (value is BlocklistInfo) {
+      buffer.putUint8(142);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -1053,6 +1099,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return DomainPage.decode(readValue(buffer)!);
       case 141:
         return AppSettingsDto.decode(readValue(buffer)!);
+      case 142:
+        return BlocklistInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -1314,6 +1362,45 @@ class ElookHostApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as int;
+  }
+
+  /// Informações da lista de bloqueios ativa (embutida ou atualizada online).
+  Future<BlocklistInfo> getBlocklistInfo() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.e_look.ElookHostApi.getBlocklistInfo$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as BlocklistInfo;
+  }
+
+  /// Baixa a lista atual do StevenBlack/hosts por HTTPS e substitui as regras
+  /// da lista base no banco local, aplicando a mudança sem reiniciar a VPN.
+  Future<BlocklistInfo> updateBlocklist() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.e_look.ElookHostApi.updateBlocklist$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as BlocklistInfo;
   }
 
   /// Abre o seletor de arquivos do Android (SAF) e devolve o conteúdo textual

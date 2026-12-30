@@ -19,7 +19,6 @@ String actionLabel(DnsAction action) => switch (action) {
 
 String sourceLabel(DomainSource source) => switch (source) {
   DomainSource.builtin => 'Embutida',
-  DomainSource.api => 'API',
   DomainSource.user => 'Usuária',
   DomainSource.imported => 'Importada',
 };
